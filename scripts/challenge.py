@@ -13,8 +13,9 @@ def package(level, digest, cars):
         a = car["path"][0]
         for other in cars[:i]:
             b = other["path"][0]
-            if (a["x"] - b["x"]) ** 2 + (a["y"] - b["y"]) ** 2 < 36:
-                raise ValueError("Separate challenge starts by at least 6 m")
+            gap = 16 if "line" in car or "line" in other else 6
+            if (a["x"] - b["x"]) ** 2 + (a["y"] - b["y"]) ** 2 < gap**2:
+                raise ValueError(f"Separate challenge starts by at least {gap} m")
     key = level.stem
     module = "mapRun" + hashlib.sha256(key.encode()).hexdigest()[:12]
     root = f"scripts/{module}"

@@ -53,6 +53,7 @@ def head(support, index, pole, u, z):
 
 def approaches(site, roads, pavement):
     groups = {}
+    counts = {}
     occupied = []
     for stop, p in site.of("signal"):
         junction, phase, direction = (
@@ -68,6 +69,14 @@ def approaches(site, roads, pavement):
                 "Signal needs integer junction, phase 1 or 2 and direction 1 or -1"
             )
         nearby = [(line, w) for line, w, _ in roads if line.distance(stop) <= 0.5]
+        if "expectedApproaches" in p:
+            count = p["expectedApproaches"]
+            if (
+                type(count) is not int
+                or count < 2
+                or counts.setdefault(junction, count) != count
+            ):
+                raise ValueError("Inconsistent signal approach count")
         if len(nearby) != 1:
             raise ValueError(
                 "Place a signal within 0.5 m of exactly one road centerline"
@@ -90,6 +99,14 @@ def approaches(site, roads, pavement):
         groups.setdefault(junction, []).append((phase, lane, pole, u))
     if any({r[0] for r in rows} != {1, 2} for rows in groups.values()):
         raise ValueError("Each junction must have both signal phases")
+    for key, expected in counts.items():
+        if len(groups[key]) != expected:
+            raise ValueError("Signal approach count differs from the survey")
+        for i, (phase, _, _, u) in enumerate(groups[key]):
+            if any(
+                a == phase and np.dot(u, v) > 0.95 for a, _, _, v in groups[key][:i]
+            ):
+                raise ValueError("Check for a duplicate inbound direction in one phase")
     return groups.values()
 
 

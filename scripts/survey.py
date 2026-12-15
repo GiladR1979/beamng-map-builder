@@ -41,7 +41,14 @@ def example(side="right"):
         (37, -10, 1, 2),
         (37, 10, -1, 2),
     ):
-        add("signal", s.Point(x, y), junction=1, phase=phase, direction=direction)
+        add(
+            "signal",
+            s.Point(x, y),
+            junction=1,
+            phase=phase,
+            direction=direction,
+            expectedApproaches=4,
+        )
     lane = 1.7 if side == "left" else -1.7
     add("route", s.LineString([(-56, lane), (55, lane)]), speed=8)
     add("route", s.LineString([(58, -lane), (-55, -lane)]), speed=7)

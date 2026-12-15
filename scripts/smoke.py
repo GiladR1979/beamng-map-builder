@@ -12,6 +12,7 @@ import numpy as np
 import shapely as s
 from build import main
 from challenge import package
+from checks import routes
 from signals import approaches
 from survey import Survey, example
 
@@ -190,6 +191,39 @@ class Checks(unittest.TestCase):
             roads = [(line, p["width"], p) for line, p in site.of("road")]
             with self.assertRaisesRegex(ValueError, message):
                 approaches(site, roads, s.Polygon())
+
+    def test_missing_approach(self):
+        signals = [
+            f for f in self.data["features"] if f["properties"]["kind"] == "signal"
+        ]
+        for f in signals:
+            f["properties"]["expectedApproaches"] = 4
+        self.data["features"].remove(signals[0])
+        site = Survey(self.save(), True)
+        roads = [(line, p["width"], p) for line, p in site.of("road")]
+        with self.assertRaisesRegex(ValueError, "approach count"):
+            approaches(site, roads, s.Polygon())
+
+    def test_transit(self):
+        traffic = [
+            f for f in self.data["features"] if f["properties"]["kind"] == "route"
+        ][1]
+        p = traffic["properties"]
+        p.update(busLine="X2", dwellAt=[30, 75])
+        pavement = s.box(-70, -5, 70, 5)
+        fleet, _ = routes(Survey(self.save(), True), pavement)
+        self.assertEqual(fleet[1]["model"], "citybus")
+        self.assertEqual(fleet[1]["line"], "X2")
+        self.assertEqual(sum(np.diff([v["t"] for v in fleet[1]["path"]]) == 4), 2)
+        for line, stops in [
+            ("secret route", []),
+            ("X2", [90, 20]),
+            ("X2", [999]),
+            ("X2", [True]),
+        ]:
+            p.update(busLine=line, dwellAt=stops)
+            with self.assertRaises(ValueError):
+                routes(Survey(self.save(), True), pavement)
 
     def test_challenge_starts(self):
         level = self.root / "trial.zip"

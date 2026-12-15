@@ -24,7 +24,7 @@ $lua=Get-Content -Raw -LiteralPath "$PSScriptRoot/mapPreview.lua"
 $lua.Replace("__LEVEL__",$key) | Set-Content -LiteralPath "$testUser/lua/ge/extensions/mapPreview.lua" -Encoding ascii
 $cfg | Add-Member -MemberType NoteProperty -Name pilot -Value (!$Record) -Force
 $cfg | ConvertTo-Json -Depth 16 -Compress | Set-Content -LiteralPath "$testUser/drive-route.json" -Encoding ascii
-@{AudioMasterVol=0;fpsLimitEnabled=$true;fpsLimit=12;fpsLimitBackgroundEnabled=$true;fpsLimitBackground=12} | ConvertTo-Json | Set-Content -LiteralPath "$testUser/settings/settings.json" -Encoding ascii
+@{AudioMasterVol=0;fpsLimitEnabled=$true;fpsLimit=12;fpsLimitBackgroundEnabled=$true;fpsLimitBackground=12;disableModsAfterUpdate=$false} | ConvertTo-Json | Set-Content -LiteralPath "$testUser/settings/settings.json" -Encoding ascii
 "Isolated test folder $testUser"
 $flags="-headless -nosfx -noninteractive -dont-grab-window-focus -nosteam"
 $timer=[Diagnostics.Stopwatch]::StartNew()

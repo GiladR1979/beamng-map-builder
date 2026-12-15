@@ -3,6 +3,7 @@
 import csv
 import json
 import re
+from itertools import pairwise
 from zipfile import ZipFile
 
 import numpy as np
@@ -55,7 +56,27 @@ def routes(site, pavement):
     cars = []
     duration = 0
     for i, (line, p) in enumerate(site.of("route")):
-        if line.length < 16 or not pavement.covers(line.buffer(1.05)):
+        transit = "busLine" in p
+        if transit and (
+            not i
+            or not isinstance(p["busLine"], str)
+            or not re.fullmatch(r"[A-Z0-9]{1,4}", p["busLine"])
+        ):
+            raise ValueError("Use a short public busLine code on a traffic route")
+        dwell = p.get("dwellAt", [])
+        if "dwellAt" in p and (
+            not transit
+            or not isinstance(dwell, list)
+            or any(
+                type(d) not in (int, float) or not 5 < d < line.length - 5
+                for d in dwell
+            )
+            or any(b - a < 10 for a, b in pairwise(dwell))
+        ):
+            raise ValueError("Supply ordered bus stop distances at least 10 m apart")
+        if line.length < 16 or not pavement.covers(
+            line.buffer(1.55 if transit else 1.05)
+        ):
             raise ValueError(
                 f"Route {i} must be at least 16 m and stay clear of road edges"
             )
@@ -65,8 +86,16 @@ def routes(site, pavement):
         v = np.minimum(
             speed, np.sqrt(np.minimum(3.2 * distance, 4 * (line.length - distance)))
         )
+        visits = [int(abs(distance - d).argmin()) for d in dwell]
+        for idx in visits:
+            delta = distance - distance[idx]
+            v = np.minimum(v, np.sqrt(np.maximum(3.2 * delta, -4 * delta)))
         dt = 2 * np.diff(distance) / (v[:-1] + v[1:])
         times = np.r_[0, np.cumsum(dt)]
+        for idx in reversed(visits):
+            xy = np.insert(xy, idx, xy[idx], axis=0)
+            times = np.insert(times, idx, times[idx])
+            times[idx + 1 :] += 4
         z = site.surface(xy) + 0.36
         points = [
             {"x": x, "y": y, "z": h, "t": t} for (x, y), h, t in zip(xy, z, times)
@@ -74,7 +103,8 @@ def routes(site, pavement):
         delay = number(p, "delay", 1, 0, 300)
         cars.append(
             {
-                "model": ("vivace", "covet", "etk800")[i % 3],
+                "model": "citybus" if transit else ("vivace", "covet", "etk800")[i % 3],
+                **({"line": p["busLine"]} if transit else {}),
                 "startDelay": delay,
                 "path": points,
             }

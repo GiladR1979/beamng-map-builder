@@ -3,6 +3,7 @@ local M = {}
 local active, age, refresh = 'waiting', 0, 0
 local cars, ui, player, path, gate, progress, score
 local actors, passed = {}, {}
+local nextCheck = 0
 
 local function here()
   return (getMissionFilename() or ''):lower():find('/__LEVEL__/', 1, true) ~= nil
@@ -52,6 +53,71 @@ local function pose(points)
   return first, quatFromDir(position(points[4]) - first, vec3(0, 0, 1))
 end
 
+local simple = {covet='covet_base', etk800='etk800_base_wagon', vivace='vivace_sport'}
+local function create(spec)
+  local pos, rot = pose(spec.path)
+  local opts = {pos=pos, rot=rot, autoEnterVehicle=false}
+  local config = simple[spec.model]
+  if config and settings.getValue('trafficSimpleVehicles', true)
+      and FS:fileExists('/vehicles/simple_traffic/' .. config .. '.pc') then
+    opts.config = config
+    local vehicle = core_vehicles.spawnNewVehicle('simple_traffic', opts)
+    if vehicle then return vehicle end
+    opts.config = nil
+  end
+  return core_vehicles.spawnNewVehicle(spec.model, opts)
+end
+
+local function run(actor, delay)
+  local spec = actor.spec
+  local plan = {path=spec.path, startDelay=delay, externalForce=0.65}
+  actor.object:queueLuaCommand("input.event('parkingbrake',0,1)")
+  actor.object:queueLuaCommand('ai.startFollowing(' .. serialize(plan) .. ')')
+  actor.checkAt, actor.pos, actor.label = age + delay + 3, nil, age + 1
+end
+
+local function distant(p, playerPos)
+  local delta = p - core_camera.getPosition()
+  return (p - playerPos):length() > 60 and
+    (delta:length() > 260 or delta:dot(core_camera.getForward()) < 0)
+end
+
+local function maintain(actor, playerPos)
+  local v, spec = be:getObjectByID(actor.id), actor.spec
+  if v ~= actor.object then
+    v = nil
+  elseif not v:getActive() then
+    v:setActive(1)
+    return
+  else
+    if spec.line and age >= actor.label then
+      local info = {routeID=spec.line, direction='LOCAL', tasklist={}}
+      v:queueLuaCommand('controller.onGameplayEvent("bus_onRouteChange",' .. serialize(info) .. ')')
+      actor.label = age + 15
+    end
+    if age < actor.checkAt then return end
+    local pos = v:getPosition()
+    if not actor.pos or (pos-actor.pos):length() > 3 then
+      actor.pos, actor.since = pos, age
+      return
+    end
+    if age-actor.since < 12 or not distant(pos, playerPos) then return end
+  end
+  local p = position(spec.path[1])
+  if not distant(p, playerPos) then return end
+  for i=0,be:getObjectCount()-1 do
+    local other = be:getObject(i)
+    if other and other ~= v and (other:getPosition()-p):length() < 20 then return end
+  end
+  if not v then
+    v = create(spec)
+    if not v then return end
+    actor.object, actor.id = v, v:getID()
+  end
+  run(actor, 0)
+  return true
+end
+
 function M.roam()
   if active ~= 'menu' or not here() then return end
   active = 'roam'
@@ -71,8 +137,7 @@ function M.start()
   spawn.safeTeleport(car, p, q, nil, nil, nil, nil, true)
   for i = 2, #cars do
     local spec = cars[i]
-    local pos, rot = pose(spec.path)
-    local vehicle = core_vehicles.spawnNewVehicle(spec.model, {pos=pos, rot=rot, autoEnterVehicle=false})
+    local vehicle = create(spec)
     if not vehicle then return menu('Traffic unavailable', 'Check that the stock vehicles are installed.') end
     table.insert(actors, {id=vehicle:getID(), object=vehicle, spec=spec})
     vehicle:queueLuaCommand("input.event('parkingbrake',1,1)")
@@ -131,15 +196,20 @@ function M.onUpdate(dt, dtSim)
       if be:getObjectByID(actor.id) ~= actor.object then
         return menu('Traffic interrupted', 'Start again to restore traffic.')
       end
-      local spec = actor.spec
-      local plan = {path=spec.path, startDelay=spec.startDelay, externalForce=0.65}
-      actor.object:queueLuaCommand("input.event('parkingbrake',0,1)")
-      actor.object:queueLuaCommand('ai.startFollowing(' .. serialize(plan) .. ')')
+      run(actor, actor.spec.startDelay)
     end
     car:queueLuaCommand("input.event('parkingbrake',0,1)")
     active = 'driving'
+    nextCheck = age + 1
   end
   local p = car:getPosition()
+  age = age + dtSim
+  if age >= nextCheck then
+    nextCheck = age + 1
+    for _, actor in ipairs(actors) do
+      if maintain(actor, p) then break end
+    end
+  end
   for _, actor in ipairs(actors) do
     if not passed[actor.id] and be:getObjectByID(actor.id) == actor.object
         and (actor.object:getPosition() - p):length() < 3 then

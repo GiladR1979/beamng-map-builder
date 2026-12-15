@@ -32,6 +32,8 @@ Follow the generated `INSTALL.txt`. Install `local_drive.zip` alone for the map.
 
 See [Signals and driving challenges](references/driving.md) to design a junction, make your own drive or test a paired release. The challenge is an experimental Lua mod. Its traffic follows timed paths and can cross a red light.
 
+You can specify an expected signal approach count, give a stock city bus a short line code and schedule boarding stops. The challenge tries to restore lost traffic at clear, distant starts. Test the fleet in the game before publishing.
+
 ## Build from your own data
 
 Prepare a GeoJSON file following [the input contract](references/input.md). Include a boundary and one or more drivable lines. Specify widths and elevations where possible. Use `--local` for XY coordinates in metres. Otherwise the input is WGS84 longitude and latitude. Use `--side left` for left-hand traffic. Pick a neutral level key.
