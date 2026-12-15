@@ -83,7 +83,7 @@ def routes(site, pavement):
     return cars, duration + 3.5
 
 
-def report(folder, site, pavement, start, axis, rays, path, digest):
+def report(folder, site, pavement, start, axis, rays, path, digest, challenge=False):
     checks = [[*row, 0.10] for row in rays]
     checks.append([*start, site.surface(start)[0], 0.07])
     n = len(checks)
@@ -140,5 +140,9 @@ def report(folder, site, pavement, start, axis, rays, path, digest):
         "visual_review": "pending",
         "engine_test": "pending",
     }
+    if challenge:
+        from challenge import package
+
+        summary["challenge"] = package(path, digest, cars)
     (folder / "report.json").write_text(json.dumps(summary, indent=2))
     print(f"Road probes {n} | hump probes {len(checks) - n} | maximum error {error} m")

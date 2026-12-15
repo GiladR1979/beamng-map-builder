@@ -9,7 +9,7 @@ import shapely as s
 from scipy.spatial import cKDTree
 
 
-def example():
+def example(side="right"):
     """A fictional test track drawn exclusively in local metres."""
     rows = []
 
@@ -35,8 +35,16 @@ def example():
     add("building", s.box(-48, -32, -20, -15), height=8)
     add("hump", s.Point(-8, 0), height=0.08, length=5)
     add("crossing", s.Point(25, 0))
-    add("route", s.LineString([(-56, -1.7), (55, -1.7)]), speed=8)
-    add("route", s.LineString([(58, 1.7), (-55, 1.7)]), speed=7)
+    for x, y, direction, phase in (
+        (28, 0, 1, 1),
+        (46, 0, -1, 1),
+        (37, -10, 1, 2),
+        (37, 10, -1, 2),
+    ):
+        add("signal", s.Point(x, y), junction=1, phase=phase, direction=direction)
+    lane = 1.7 if side == "left" else -1.7
+    add("route", s.LineString([(-56, lane), (55, lane)]), speed=8)
+    add("route", s.LineString([(58, -lane), (-55, -lane)]), speed=7)
     for x in range(-60, 60, 12):
         add("tree", s.Point(x, 43))
     return {"type": "FeatureCollection", "features": rows}
@@ -57,6 +65,7 @@ def kind(p):
                 "tree",
                 "hump",
                 "crossing",
+                "signal",
                 "play",
                 "route",
                 "elevation",
@@ -109,9 +118,10 @@ def number(p, field, default, low, high):
 
 
 class Survey:
-    def __init__(self, source, local=False):
+    def __init__(self, source, local=False, side="right"):
+        self.side = -1 if side == "right" else 1
         data = (
-            example()
+            example(side)
             if source is None
             else json.loads(Path(source).read_text("utf-8-sig"))
         )
@@ -184,6 +194,8 @@ class Survey:
                         samples.append([*xy, z])
             if not projected.intersects(self.area):
                 continue
+            if k == "signal" and projected.geom_type != "Point":
+                raise ValueError(f"Signal {i} must be one approach point")
             clipped = projected.intersection(self.area)
             edge = not self.area.covers(projected)
             self.review.append([i, k, edge])
@@ -206,7 +218,7 @@ class Survey:
                     and k in ("building", "play")
                     and part.area > 1
                     or part.geom_type == "Point"
-                    and k in ("tree", "hump", "crossing", "play")
+                    and k in ("tree", "hump", "crossing", "play", "signal")
                 ):
                     pass
                 else:

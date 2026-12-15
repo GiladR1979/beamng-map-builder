@@ -6,6 +6,8 @@ Run the [smoke tests](../scripts/smoke.py) and build into a new directory. Compa
 
 Inspect connecting roads, steep transitions, landings, spawning, camera clearance, path obstacles, materials and the skyline. The offline checker measures pavement only. Walk routes and inspect other collision surfaces independently. Do not replace a previously working level until the new one has passed the intended checks.
 
+For signal or challenge builds, complete the [driving checks](driving.md) separately. The Windows runner installs only the level ZIP. The offline report leaves visual review and game validation pending.
+
 ## Optional Windows test
 
 The Windows runner is experimental. Run only when the user permits a game launch and the display can tolerate a possible startup window. Wait for existing game sessions to close. Do not run while someone needs uninterrupted display or audio. The runner requests a hidden headless display, null audio, a 12 FPS limit and a fresh test profile. It stops its own process if it detects a visible window or exceeds its time budget. A startup guard cannot guarantee that a window will never appear.

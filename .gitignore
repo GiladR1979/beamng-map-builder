@@ -10,6 +10,7 @@
 !/scripts/
 !/scripts/*.py
 !/scripts/*.lua
+!/scripts/challenge.js
 !/scripts/*.ps1
 !/scripts/CONTEXT.md
 !/scripts/requirements.txt

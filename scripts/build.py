@@ -10,6 +10,7 @@ from pathlib import Path
 import numpy as np
 import scene
 import shapely as s
+import signals
 from mesh import Mesh, triangulate
 from survey import Survey, left, number, point
 
@@ -303,8 +304,7 @@ def main(args):
         raise ValueError("Choose a private output folder outside this repository")
     if not re.fullmatch("[a-z][a-z0-9_]{2,35}", args.key):
         raise ValueError("Use a neutral lowercase level key")
-    site = Survey(args.input, args.local)
-    site.side = -1 if args.side == "right" else 1
+    site = Survey(args.input, args.local, args.side)
     dest.mkdir(parents=True, exist_ok=False)
     scene.start(dest, args.key)
     roads = [(line, number(p, "width", 6.6, 2.5, 50), p) for line, p in site.of("road")]
@@ -315,11 +315,22 @@ def main(args):
     start, axis, nav, rays = roadwork(site, roads, pavement)
     scenery(site, pavement)
     spawn = [*start, site.surface(start)[0] + 0.52]
-    path = scene.finish(dest, site.area, pavement, spawn, axis, nav)
+    bindings = signals.build(site, roads, pavement)
+    path = scene.finish(dest, site.area, pavement, spawn, axis, nav, bindings)
     digest = hashlib.sha256(path.read_bytes()).hexdigest()
     from checks import report
 
-    report(dest, site, pavement, start, axis, rays, path, digest)
+    report(
+        dest,
+        site,
+        pavement,
+        start,
+        axis,
+        rays,
+        path,
+        digest,
+        getattr(args, "challenge", False),
+    )
     with (dest / "inventory.csv").open("w", newline="", encoding="utf8") as f:
         table = csv.writer(f)
         table.writerow(["input_index", "feature_kind", "crosses_boundary"])
@@ -333,6 +344,11 @@ if __name__ == "__main__":
     choice.add_argument("--input", type=Path)
     choice.add_argument("--demo", action="store_true")
     cli.add_argument("--local", action="store_true")
+    cli.add_argument(
+        "--challenge",
+        action="store_true",
+        help="Also build a separate scored drive mod from the routes",
+    )
     cli.add_argument("--key", default="local_drive")
     cli.add_argument("--side", choices=["left", "right"], default="right")
     cli.add_argument("--output", type=Path, required=True)

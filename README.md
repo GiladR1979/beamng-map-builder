@@ -18,7 +18,19 @@ uv pip install --python $python -r scripts/requirements.txt
 & $python scripts/build.py --demo --output "$HOME/MapWork/demo-01"
 ```
 
-The demo has intersecting roads, a raised surface, crossing paint, buildings, walking paths, a stair flight, play equipment and two timed vehicles. The geometry tests run without starting BeamNG.drive.
+The fictional demo includes a four-approach junction with timed signals, a raised surface, crossing paint, buildings, paths, stairs, play equipment and two timed routes. The geometry tests run without starting BeamNG.drive.
+
+## Add a driving challenge
+
+Use `--challenge` to generate **Clean Drive** alongside the same standalone level.
+
+```powershell
+& $python scripts/build.py --demo --challenge --output "$HOME/MapWork/demo-02"
+```
+
+Follow the generated `INSTALL.txt`. Install `local_drive.zip` alone for the map. Add `local_drive_challenge.zip` for a **Start drive / Free roam** choice. The first route guides the player, and later routes provide timed traffic. A close pass costs points. Damage ends the drive. Both ZIPs have SHA-256 checksums.
+
+See [Signals and driving challenges](references/driving.md) to design a junction, make your own drive or test a paired release. The challenge is an experimental Lua mod. Its traffic follows timed paths and can cross a red light.
 
 ## Build from your own data
 
@@ -32,6 +44,6 @@ Review `report.json`, `inventory.csv` and `coverage.csv`. Copy only the generate
 
 ## What is verified
 
-The offline checks exercise repeatable builds, clipping, projection, output privacy and probes against the exported road mesh. They do not validate a running game or real-world completeness. The [Windows test and recording workflow](references/verification.md) is experimental. A guarded startup stopped before the first full in-game test could complete. Keep the window guard enabled and avoid launching while a display must stay uninterrupted.
+The offline checks exercise repeatable builds, clipping, projection, output privacy, signal bindings, challenge packaging and probes against the exported road mesh. They do not validate a running game or real-world completeness. The experimental [Windows test and recording workflow](references/verification.md) only loads the map. Test the optional menu and challenge separately in BeamNG.drive. Keep the window guard enabled and avoid launching while a display must stay uninterrupted.
 
 For larger or more detailed reconstructions, start with [the survey guide](references/survey.md). The generator provides basic exterior meshes and a single ground surface. It does not automatically survey a place, reconstruct overpasses or produce photographic facades. All real data stays in a separate workspace by design.

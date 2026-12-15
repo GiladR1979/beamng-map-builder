@@ -1,6 +1,6 @@
 ---
 name: beamng-map-builder
-description: Build, extend and test BeamNG.drive maps from local geographic data for a user-selected area. Use for road geometry, markings, physically raised humps, buildings, walking paths, stairs, play spaces, survey audits, quiet tests and traffic footage.
+description: Build, extend and test BeamNG.drive maps from private local data. Use for road geometry, markings, raised humps, timed traffic lights, buildings, paths, stairs, play spaces, survey audits, traffic footage and optional scored driving challenges with a free roam menu.
 ---
 
 # Build a local BeamNG.drive map
@@ -21,12 +21,13 @@ Follow [the build instructions](README.md). Run [the builder](scripts/build.py) 
 1. Confirm the coordinate system, scale, vertical datum and elevation samples before adding props. Split larger source areas into sections. The generator models a single ground surface. Model grade separation separately.
 2. Compare the road union, paths, building footprints and entry heights with evidence. Roads and routes are distinct. A traffic recording needs independently drawn lane paths. Keep access clear around steps, gaps in barriers and play spaces.
 3. Specify observed paint explicitly. Check lane count, direction, divided sections, curbs, stop lines, crossings and parking. Verify a raised feature from more than a painted line. The builder changes the asphalt collision mesh and checks its profile in each direction. Label estimated heights and lengths.
-4. Read the generated inventory, coverage table, issue list and hash. Resolve omissions or record their reasons. Add bespoke materials, vegetation, furniture and facades only when supported. The generated structures are schematic. They do not prove visual fidelity.
-5. Use [the verification workflow](references/verification.md). Compare fresh game pictures with evidence during authorized work. Never label a diagram or an old capture as a screenshot of the current revision. Test driving, stopping and clearance independently of the archive checks.
-6. For a recording, inspect the whole route and every traffic encounter. Flag damage by actor, dropped frames, abrupt position jumps, strange camera moves and any unverified endpoint. Distinguish scripted traffic and synthesized sound from runtime behavior.
+4. For signals or a playable drive, read [the driving guide](references/driving.md). Mark each controlled approach separately. Only add `--challenge` when a scripted mod is wanted. Plan the player's route first and stage each other vehicle independently. Test damage, penalties and free roam separately.
+5. Read the generated inventory, coverage table, issue list and hash. Resolve omissions or record their reasons. Add bespoke materials, vegetation, furniture and facades only when supported. The generated structures are schematic. They do not prove visual fidelity.
+6. Use [the verification workflow](references/verification.md). Compare fresh game pictures with evidence during authorized work. Never label a diagram or an old capture as a screenshot of the current revision. Test driving, stopping and clearance independently of the archive checks.
+7. For a recording, inspect the whole route and every traffic encounter. Flag damage by actor, dropped frames, abrupt position jumps, strange camera moves and any unverified endpoint. Distinguish scripted traffic and synthesized sound from runtime behavior.
 
 ## Deliver
 
-Install only the verified level ZIP when requested. Preserve a different existing file before replacing it. Keep the game installation read-only. If a backup is requested, upload the final revision privately with a distinct name after all edits. Compare remote size and SHA-256 to the tested and installed copies. Verify the actual download and state what was tested.
+When installation is requested, install the verified level ZIP and only the requested companion mod. Preserve a different existing file before replacing it. Keep the game installation read-only. For an authorized handoff include installation instructions and hashes for the same build. Match the requested visibility, check access and compare the actual downloads with the tested copies. State what was tested.
 
 For public releases, start a fresh source tree with only the shared code, instructions and procedural tests. Check the complete file list, commit history, tags, release archives, binary metadata and public links. Keep local inputs, generated levels, captures, work logs, profiles, graph indexes, access tokens and private links out. Do not reuse a repository that has carried private data.

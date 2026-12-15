@@ -166,7 +166,7 @@ def plan(area, roads, spawn):
     im.save(root / "preview.jpg", quality=94)
 
 
-def finish(folder, area, roads, spawn, axis, nav):
+def finish(folder, area, roads, spawn, axis, nav, bindings):
     plan(area, roads, spawn)
     groups = {
         "Environment": world(),
@@ -196,6 +196,16 @@ def finish(folder, area, roads, spawn, axis, nav):
                 decalType=collision,
             )
         )
+        if name in bindings:
+            groups["Geometry"][-1].update(
+                signalInstance=bindings[name],
+                dynamic=True,
+                useInstanceRenderData=True,
+                annotation="TRAFFIC_SIGNALS",
+                instanceColor=[1, 1, 1, 1],
+                instanceColor1=[0, 0, 0, 1],
+                instanceColor2=[0, 0, 0, 1],
+            )
     group("", [obj("SimGroup", "MissionGroup")])
     group("MissionGroup", [obj("SimGroup", g) for g in groups])
     for g, items in groups.items():

@@ -14,6 +14,7 @@ Supply UTF-8 GeoJSON with a single FeatureCollection. The only required features
 | tree | Point | Optional height. Simplified canopy and trunk. |
 | hump | Point | Snaps to the nearest road. Optional height and length. Defaults are 0.08 and 4.5. |
 | crossing | Point | Zebra paint oriented across the nearest road. No height change. |
+| signal | Point | One approach on a road centerline. Set integer junction, phase and direction as described in [the driving guide](driving.md). |
 | route | LineString | First route is the player. Later routes provide timed traffic. Optional speed and start delay in seconds under delay. |
 
 The importer recognizes common highway, building, natural, leisure and traffic_calming tags on GeoJSON features. Transform source-specific schemas into this contract first. Use numeric widths without units or a trailing m. Convert other units beforehand. A source record with several roles may need separate features.
@@ -26,7 +27,7 @@ One build supports a footprint of 50 m² to 16 km² with a maximum span of 6 km.
 
 ## Modeling choices
 
-Specify marking as broken, solid or double. Omit it on unmarked streets. Use color yellow for amber lines. Interval controls broken-line repetition. Separate one-way lines for divided roads. The side flag controls spawn offset and warning triangles. Verify local lane rules in game. Scripted routes follow your drawn geometry.
+Specify marking as broken, solid or double. Omit it on unmarked streets. Use color yellow for amber lines. Interval controls broken-line repetition. Separate one-way lines for divided roads. The side flag controls spawn offset, signal placement and warning triangles. Verify local lane rules in game. Scripted routes follow your drawn geometry.
 
 The hump uses a cosine profile with tapered edges. It is one continuous asphalt surface. Review the shape where the measured cross-section differs. Keep bumps away from junctions, boundaries and steep breaks in grade. Overlapping profiles require manual work.
 
@@ -34,7 +35,7 @@ Only submit valid geometry. Bridges and tunnels are flagged and skipped, and req
 
 ## Make a private template
 
-Run this from the skill directory after installing the dependencies. Edit the file outside the repository. The procedural example uses local metres.
+Run this from the skill directory after installing the dependencies. Edit the file outside the repository. The procedural example uses local metres. For a left-hand template use `example('left')` in Python and build with `--side left`. The demo switches lanes automatically. Imported routes always keep their supplied positions.
 
 ```powershell
 & $python -c "import sys,json,pathlib; sys.path.insert(0,'scripts'); from survey import example; pathlib.Path(sys.argv[1]).open('x',encoding='utf8').write(json.dumps(example(),indent=2))" "$HOME/MapWork/template.geojson"

@@ -11,6 +11,8 @@ from zipfile import ZipFile
 import numpy as np
 import shapely as s
 from build import main
+from challenge import package
+from signals import approaches
 from survey import Survey, example
 
 
@@ -26,11 +28,16 @@ class Checks(unittest.TestCase):
         path.write_text(json.dumps(self.data))
         return path
 
-    def build(self, tag, local=True, side="right"):
+    def build(self, tag, local=True, side="right", challenge=False):
         dest = self.root / tag
         main(
             Namespace(
-                input=self.save(), output=dest, local=local, side=side, key="trial"
+                input=self.save(),
+                output=dest,
+                local=local,
+                side=side,
+                key="trial",
+                challenge=challenge,
             )
         )
         result = json.loads((dest / "report.json").read_bytes())
@@ -41,7 +48,14 @@ class Checks(unittest.TestCase):
 
     def test_replay_and_minimization(self):
         for f in self.data["features"]:
-            f["properties"]["name"] = "DO_NOT_EXPORT"
+            f["properties"].update(
+                {
+                    "name": "DO_NOT_EXPORT",
+                    "addr:street": "DO_NOT_EXPORT",
+                    "operator": "DO_NOT_EXPORT",
+                    "description": "DO_NOT_EXPORT",
+                }
+            )
         dest, a = self.build("first")
         self.assertEqual(a["hump_checks"], 14)
         with ZipFile(dest / "trial.zip") as z:
@@ -51,7 +65,33 @@ class Checks(unittest.TestCase):
         for f in dest.iterdir():
             if f.is_file():
                 self.assertNotIn(b"DO_NOT_EXPORT", f.read_bytes())
-        self.assertEqual(a, self.build("second")[1])
+        second, b = self.build("second", challenge=True)
+        extra = b.pop("challenge")
+        self.assertEqual(a, b)
+        self.assertFalse((dest / extra["file"]).exists())
+        mod = second / extra["file"]
+        self.assertEqual(extra["sha256"], hashlib.sha256(mod.read_bytes()).hexdigest())
+        instructions = (second / "INSTALL.txt").read_text()
+        for checksum in (a["sha256"], extra["sha256"]):
+            self.assertIn(checksum, instructions)
+        with ZipFile(mod) as z:
+            self.assertIsNone(z.testzip())
+            self.assertEqual(len(z.namelist()), 4)
+            for item in z.namelist():
+                self.assertTrue(
+                    item.startswith(("scripts/mapRun", "lua/ge/extensions/mapRun"))
+                )
+                for marker in (b"DO_NOT_EXPORT", b"__MODULE__", b"__LEVEL__"):
+                    self.assertNotIn(marker, z.read(item))
+            data = json.loads(
+                z.read(next(n for n in z.namelist() if n.endswith("routes.json")))
+            )
+            self.assertEqual(len(data), 2)
+            self.assertEqual(
+                data, json.loads((dest / "test.json").read_bytes())["cars"]
+            )
+        repeat = package(dest / "trial.zip", a["sha256"], data)
+        self.assertEqual(repeat, extra)
         with self.assertRaises(FileExistsError):
             self.build("first")
         with self.assertRaisesRegex(ValueError, "outside"):
@@ -93,6 +133,71 @@ class Checks(unittest.TestCase):
         dest, summary = self.build("geographic", False, "left")
         self.assertEqual(summary["hump_checks"], 0)
         self.assertEqual(json.loads((dest / "test.json").read_bytes())["cars"], [])
+        with ZipFile(dest / "trial.zip") as z:
+            self.assertNotIn("levels/trial/signals.json", z.namelist())
+
+    def test_demo_lanes(self):
+        for side, expected in [("right", -1.7), ("left", 1.7)]:
+            routes = Survey(None, side=side).of("route")
+            self.assertAlmostEqual(routes[0][0].coords[0][1], expected)
+            self.assertAlmostEqual(routes[1][0].coords[0][1], -expected)
+        # An explicit input is already in its intended lanes.
+        explicit = Survey(self.save(), True, "left")
+        self.assertAlmostEqual(explicit.of("route")[0][0].coords[0][1], -1.7)
+
+    def test_signal_bindings(self):
+        dest, _ = self.build("left", side="left")
+        with ZipFile(dest / "trial.zip") as z:
+            root = "levels/trial/"
+            cfg = json.loads(z.read(root + "signals.json"))
+            rows = z.read(root + "main/MissionGroup/Geometry/items.level.json")
+            items = [json.loads(row) for row in rows.splitlines()]
+            lights = [o for o in items if "signalInstance" in o]
+            self.assertEqual(len(lights), 4)
+            self.assertTrue(
+                all(
+                    o["useInstanceRenderData"] and o["collisionType"] == "None"
+                    for o in lights
+                )
+            )
+            self.assertCountEqual(
+                [o["signalInstance"] for o in lights],
+                [a["name"] for a in cfg["instances"]],
+            )
+            self.assertAlmostEqual(cfg["instances"][0]["pos"][1], 2)
+            (seq,) = cfg["sequences"]
+            ids = [p["controllerIds"][0] for p in seq["phases"]]
+            self.assertEqual(ids, [c["id"] for c in cfg["controllers"]])
+            self.assertEqual(
+                [a["controllerId"] for a in cfg["instances"]],
+                [ids[0]] * 2 + [ids[1]] * 2,
+            )
+            self.assertTrue(all(a["sequenceId"] == seq["id"] for a in cfg["instances"]))
+            for i in range(3):
+                self.assertIn(root + f"art/shapes/lamp{i}.data.png", z.namelist())
+
+    def test_bad_signals(self):
+        for key, value, message in [
+            ("direction", 0, "direction"),
+            ("junction", "DO_NOT_EXPORT", "junction"),
+            ("phase", 1, "both"),
+        ]:
+            self.data = example()
+            for f in self.data["features"]:
+                if f["properties"]["kind"] == "signal":
+                    f["properties"][key] = value
+            site = Survey(self.save(), True)
+            roads = [(line, p["width"], p) for line, p in site.of("road")]
+            with self.assertRaisesRegex(ValueError, message):
+                approaches(site, roads, s.Polygon())
+
+    def test_challenge_starts(self):
+        level = self.root / "trial.zip"
+        with self.assertRaisesRegex(ValueError, "player route"):
+            package(level, "", [])
+        actor = {"path": [{"x": 0, "y": 0}]}
+        with self.assertRaisesRegex(ValueError, "6 m"):
+            package(level, "", [actor, actor])
 
     def test_invalid_inputs(self):
         self.data["features"].pop(0)

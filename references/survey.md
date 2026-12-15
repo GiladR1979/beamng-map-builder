@@ -15,6 +15,7 @@ If a view is unavailable, cross-check alternate authorized evidence. Record gaps
 ## Reconcile each feature class
 
 - Compare painted and paved widths, traffic side, one-way direction, dividers, crossings, curb color intervals, lane dashes, parking boxes, loading bays and turning space. Check paint from both approaches.
+- Record which junction approaches have lights, stop signs or yield control. Check signal faces, stop positions and observed turning movements independently. Use [the driving guide](driving.md) for timed lights.
 - Distinguish a speed hump from a flat warning, crosswalk or patch. Estimate dimensions separately from location evidence. Test the collision surface, wheel path and matching vehicle response.
 - Check each structure's footprint, height, use, podium, roof, entrances, setbacks and exposed floors across a slope. Several uses can share a footprint. A single label can hide multiple structures.
 - Follow paths to their endpoints. Count flights and landings, reconcile steep tracks, identify missing curb cuts and test clear width at every obstruction. Verify links through existing pavement without duplicating surfaces.

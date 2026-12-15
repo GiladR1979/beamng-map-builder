@@ -1,4 +1,4 @@
 interface:
   display_name: "BeamNG Map Builder"
-  short_description: "Build and check BeamNG maps from private local data"
-  default_prompt: "Use $beamng-map-builder to build a map from my local survey and verify its roads and raised surfaces."
+  short_description: "Build BeamNG maps, traffic lights and driving challenges"
+  default_prompt: "Use $beamng-map-builder to build a map from my private local data and verify its roads, raised surfaces and signalized junctions."
