@@ -1,0 +1,32 @@
+---
+name: beamng-map-builder
+description: Build, extend and test BeamNG.drive maps from local geographic data for a user-selected area. Use for road geometry, markings, physically raised humps, buildings, walking paths, stairs, play spaces, survey audits, quiet tests and traffic footage.
+---
+
+# Build a local BeamNG.drive map
+
+Keep the reusable skill independent of the location. Work in a private folder outside the checkout. Use neutral identifiers. Never copy a previous project's geometry, labels, photos, routes, history, service queries or metadata into the toolkit. A map can identify a place even after labels are removed. Treat a request to publish the skill separately from permission to share a map or media.
+
+## Choose the input
+
+- For a practice run, use the procedural demo. It has no geographic anchor.
+- For a real project, use the boundary and sources supplied or authorized for this task. Inspect available local files before requesting missing input. If no geographic scope is available, obtain it privately. Do not guess a default.
+- Read [the survey guide](references/survey.md) and [the input contract](references/input.md). Convert current mapping and field evidence into one GeoJSON FeatureCollection. Keep provenance, rights, date, scale, confidence, units and unresolved discrepancies in the private workspace.
+- Inspect approach roads, divided carriageways, edge crossings and non-drivable parts throughout the boundary. Record visible, inferred and unreviewed items separately. Report unavailable camera coverage and blocked views.
+
+## Generate and inspect
+
+Follow [the build instructions](README.md). Run [the builder](scripts/build.py) from the skill root. Prefer full rebuilds in fresh output directories. Choose a unique neutral level key and the correct traffic side. Keep the original inputs and previous working ZIP until the revision is checked.
+
+1. Confirm the coordinate system, scale, vertical datum and elevation samples before adding props. Split larger source areas into sections. The generator models a single ground surface. Model grade separation separately.
+2. Compare the road union, paths, building footprints and entry heights with evidence. Roads and routes are distinct. A traffic recording needs independently drawn lane paths. Keep access clear around steps, gaps in barriers and play spaces.
+3. Specify observed paint explicitly. Check lane count, direction, divided sections, curbs, stop lines, crossings and parking. Verify a raised feature from more than a painted line. The builder changes the asphalt collision mesh and checks its profile in each direction. Label estimated heights and lengths.
+4. Read the generated inventory, coverage table, issue list and hash. Resolve omissions or record their reasons. Add bespoke materials, vegetation, furniture and facades only when supported. The generated structures are schematic. They do not prove visual fidelity.
+5. Use [the verification workflow](references/verification.md). Compare fresh game pictures with evidence during authorized work. Never label a diagram or an old capture as a screenshot of the current revision. Test driving, stopping and clearance independently of the archive checks.
+6. For a recording, inspect the whole route and every traffic encounter. Flag damage by actor, dropped frames, abrupt position jumps, strange camera moves and any unverified endpoint. Distinguish scripted traffic and synthesized sound from runtime behavior.
+
+## Deliver
+
+Install only the verified level ZIP when requested. Preserve a different existing file before replacing it. Keep the game installation read-only. If a backup is requested, upload the final revision privately with a distinct name after all edits. Compare remote size and SHA-256 to the tested and installed copies. Verify the actual download and state what was tested.
+
+For public releases, start a fresh source tree with only the shared code, instructions and procedural tests. Check the complete file list, commit history, tags, release archives, binary metadata and public links. Keep local inputs, generated levels, captures, work logs, profiles, graph indexes, access tokens and private links out. Do not reuse a repository that has carried private data.

@@ -1,0 +1,339 @@
+"""Build a private, deterministic BeamNG mod from a user-defined survey."""
+
+import argparse
+import csv
+import hashlib
+import re
+from itertools import pairwise
+from pathlib import Path
+
+import numpy as np
+import scene
+import shapely as s
+from mesh import Mesh, triangulate
+from survey import Survey, left, number, point
+
+
+def roadwork(site, roads, pavement):
+    paint = Mesh("markings", False)
+
+    def stripe(poly, color="ivory"):
+        if not poly.is_empty and poly.area > 0.001:
+            paint.surface(color, poly, lambda xy: site.surface(xy) + 0.014, 2, 0.24)
+
+    def bar(center, u, length, width, color="ivory"):
+        a = u * length / 2
+        b = left(u) * width / 2
+        rect = s.Polygon(
+            [center - a - b, center + a - b, center + a + b, center - a + b]
+        )
+        if pavement.covers(rect):
+            stripe(rect, color)
+
+    specials = []
+    for kind in ("hump", "crossing"):
+        for pos, p in site.of(kind):
+            line, width, _ = min(roads, key=lambda row: row[0].distance(pos))
+            center, u = point(line, line.project(pos))
+            if line.distance(pos) > width / 2:
+                raise ValueError("Road feature does not lie on a modeled road")
+            if kind == "hump":
+                h = number(p, "height", 0.08, 0.01, 0.24)
+                length = number(p, "length", 4.5, 1.5, 12)
+                if any(
+                    np.linalg.norm(center - c) < (length + l) / 2
+                    for c, _, _, _, l in site.humps
+                ):
+                    raise ValueError("Overlapping raised surfaces require review")
+                site.humps.append((center, u, width, h, length))
+            else:
+                length = 3.0
+            specials.append((kind, center, u, width, length))
+    for k, c, u, w, length in specials:
+        if k == "crossing":
+            for d in np.arange(-w / 2 + 0.5, w / 2, 0.85):
+                bar(c + left(u) * d, u, length, 0.42)
+        else:
+            for sign in (-1, 1):
+                v = u * sign
+                end = c - v * length / 2
+                bar(end, v, 0.17, w - 0.6)
+                base = end + v * 0.16 + left(v) * w / 4 * site.side
+                triangle = s.Polygon(
+                    [
+                        base - left(v) * 0.42,
+                        base + v * min(1.55, length * 0.38),
+                        base + left(v) * 0.42,
+                    ]
+                )
+                if pavement.covers(triangle):
+                    stripe(triangle)
+    nav = []
+    probes = []
+    spawns = []
+    safe = pavement.buffer(-0.35)
+    s.prepare(safe)
+    for idx, (line, w, p) in enumerate(roads):
+        samples = s.get_coordinates(line.segmentize(1.8))
+        heights = site.surface(samples)
+        probes.extend(
+            np.column_stack([samples, heights])[
+                s.contains_xy(safe, *samples.T)
+            ].tolist()
+        )
+        one = p.get("oneway") in ("yes", "1", 1, True, "-1")
+        if str(p.get("oneway")) == "-1":
+            line = s.reverse(line)
+        lane_count = int(number(p, "lanes", 1 if one else 2, 1, 12))
+        xy = s.get_coordinates(line.simplify(0.12).segmentize(8))
+        nodes = (
+            np.column_stack((xy, site.surface(xy) + 0.04, np.full(len(xy), w)))
+            .round(4)
+            .tolist()
+        )
+        nav.append(
+            scene.obj(
+                "DecalRoad",
+                position=nodes[0][:3],
+                nodes=nodes,
+                drivability=1,
+                oneWay=one,
+                lanesLeft=0 if one else lane_count // 2,
+                lanesRight=lane_count if one else lane_count - lane_count // 2,
+                material="road_invisible",
+                overObjects=True,
+                improvedSpline=True,
+            )
+        )
+        for d in np.arange(7, line.length - 6, 6):
+            c, u = point(line, d)
+            q = c + left(u) * site.side * (w / 4 if not one and w >= 5.6 else 0)
+            if any(np.linalg.norm(q - x) < l / 2 + 4 for _, x, _, _, l in specials):
+                continue
+            if safe.covers(
+                s.LineString([q - u * 2.7, q + u * 2.7]).buffer(1.05, cap_style="flat")
+            ):
+                ahead = s.LineString([q, q + u * 20]).buffer(1, cap_style="flat")
+                spawns.append((ahead.intersection(safe).area, q, u))
+        if p.get("marking") not in ("solid", "broken", "double"):
+            continue
+        color = "amber" if p.get("color") == "yellow" else "ivory"
+        dash = p["marking"] == "broken"
+        step = number(p, "interval", 4.5, 2, 30) if dash else 0.65
+        for d in np.arange(step / 2, line.length, step):
+            c, u = point(line, d)
+            if any(np.linalg.norm(c - x) < l / 2 + 1.5 for _, x, _, _, l in specials):
+                continue
+            if any(
+                j != idx and other.distance(s.Point(c)) < ow / 2 + 0.6
+                for j, (other, ow, _) in enumerate(roads)
+            ):
+                continue
+            for off in [-0.14, 0.14] if p["marking"] == "double" else [0]:
+                bar(
+                    c + left(u) * off,
+                    u,
+                    step * 0.44 if dash else step + 0.002,
+                    0.12,
+                    color,
+                )
+    if not spawns:
+        raise ValueError("No clear spawn. Include a longer or wider road.")
+    _, start, axis = max(spawns, key=lambda r: r[0])
+    road = Mesh("road")
+    faces = triangulate(pavement, 1.85)
+    for c, u, w, h, length in site.humps:
+        close = (
+            np.linalg.norm(faces.mean(axis=1) - c, axis=1) < np.hypot(w, length) / 2 + 3
+        )
+        patch, faces = faces[close], faces[~close]
+        for _ in range(4):
+            a, b, d = patch.transpose(1, 0, 2)
+            ab, bc, ca = (a + b) / 2, (b + d) / 2, (d + a) / 2
+            patch = (
+                np.array([[a, ab, ca], [ab, b, bc], [ca, bc, d], [ab, bc, ca]])
+                .transpose(0, 2, 1, 3)
+                .reshape(-1, 3, 2)
+            )
+        xy = patch.reshape(-1, 2)
+        road.triangles("asphalt", np.column_stack([xy, site.surface(xy)]), xy / 5)
+    if len(faces):
+        xy = faces.reshape(-1, 2)
+        road.triangles("asphalt", np.column_stack([xy, site.surface(xy)]), xy / 5)
+    road.save()
+    if paint.parts:
+        paint.save()
+    return start, axis, nav, probes
+
+
+def scenery(site, pavement):
+    ground = Mesh("ground")
+    bank = site.area.buffer(25).difference(pavement.buffer(-0.18))
+    ground.surface("soil", bank, lambda xy: site.base(xy) - 0.08, 8, 3.8)
+    ground.save()
+    features = Mesh("features")
+    detail = Mesh("detail", False)
+    paths = []
+    for kind in ("path", "track", "stairs"):
+        for line, p in site.of(kind):
+            width = number(p, "width", 2.7 if kind == "track" else 1.55, 0.45, 9)
+            shape = line.buffer(width / 2, cap_style="flat").difference(pavement)
+            paths.append(shape)
+            if shape.area < 0.1:
+                continue
+            if kind != "stairs":
+                features.surface(
+                    "dirt" if kind == "track" else "paving",
+                    shape,
+                    lambda xy: site.base(xy) + 0.025,
+                    3,
+                    0.9,
+                )
+                continue
+            z0, z1 = site.base(s.get_coordinates(line)[[0, -1]])
+            rise = number(p, "rise", z1 - z0, -100, 100)
+            if abs(rise) < 0.05:
+                site.flags.append(
+                    "A stair flight lacks vertical evidence. Check landing heights."
+                )
+            count = int(
+                number(
+                    p,
+                    "step_count",
+                    max(1, round(max(abs(rise) / 0.16, line.length / 0.45))),
+                    1,
+                    1200,
+                )
+            )
+            for j in range(count):
+                c, u = point(line, (j + 0.5) * line.length / count)
+                if (
+                    pavement.distance(s.Point(c))
+                    < np.hypot(width, line.length / count) / 2
+                ):
+                    continue
+                z = z0 + rise * (j + 1) / count
+                features.slab(
+                    "paving", c, z - 0.24, line.length / count + 0.012, width, 0.24, u
+                )
+    circulation = pavement.union(s.union_all(paths)).buffer(0.25)
+    blocks = []
+    for poly, p in site.of("building"):
+        if poly.intersection(pavement).area > 0.01:
+            site.flags.append(
+                "Building overlaps pavement. Review the road width or footprint."
+            )
+        shape = poly.difference(circulation)
+        if shape.area < 2:
+            continue
+        levels = int(number(p, "building:levels", 2, 1, 200))
+        height = number(p, "height", 3.1 * levels, 1, 800)
+        levels = int(number(p, "building:levels", max(1, round(height / 3.1)), 1, 200))
+        for body in s.get_parts(s.orient_polygons(shape)):
+            if body.geom_type != "Polygon" or body.area < 2:
+                continue
+            blocks.append(body)
+            heights = site.base(s.get_coordinates(body))
+            z = heights.mean()
+            roof = z + height
+            features.surface("trim", body, roof)
+            for ring in [body.exterior, *body.interiors]:
+                for a, b in pairwise(s.get_coordinates(ring)):
+                    features.face("wall", a, b, heights.min() - 0.5, roof)
+                    span = np.linalg.norm(b - a)
+                    if span < 2.6:
+                        continue
+                    u = (b - a) / span
+                    count = max(1, int(span / 3.3))
+                    for j in range(count):
+                        c = a + (b - a) * (j + 0.5) / count - left(u) * 0.04
+                        for floor in range(levels):
+                            base = z + (floor + 0.27) * height / levels
+                            detail.face(
+                                "pane",
+                                c - u * 0.7,
+                                c + u * 0.7,
+                                base,
+                                base + height / levels * 0.44,
+                            )
+    obstacles = circulation.union(s.union_all(blocks))
+    for pos, p in site.of("tree"):
+        c = np.array(pos.coords[0])
+        if obstacles.distance(pos) < 0.9:
+            site.flags.append("Tree omitted to keep access clear.")
+            continue
+        h = number(p, "height", 5.5, 1, 80)
+        base = site.base(c)[0]
+        features.slab("bark", c, base - 0.25, 0.24, 0.24, h * 0.62)
+        for j in range(3):
+            u = np.array([np.cos(j * 1.1), np.sin(j * 1.1)])
+            detail.slab(
+                "leaf",
+                c,
+                base + h * (0.47 + j * 0.13),
+                h * (0.53 - 0.06 * j),
+                h * 0.39,
+                h * 0.27,
+                u,
+            )
+    for g, _ in site.of("play"):
+        spot = g if g.geom_type == "Point" else g.representative_point()
+        if obstacles.distance(spot) < 2.9:
+            site.flags.append(
+                "Play equipment needs manual placement near a path or building."
+            )
+            continue
+        c = np.array(spot.coords[0])
+        z = site.base(c)[0]
+        features.slab("teal", c, z - 0.12, 4.4, 3.2, 0.2)
+        for dx in (-1.35, 1.35):
+            features.slab("amber", c + [dx, 0], z, 0.11, 0.11, 2.4)
+        features.slab("amber", c, z + 2.36, 2.9, 0.12, 0.12)
+        for dx in (-0.35, 0.35):
+            detail.slab("trim", c + [dx, 0], z + 0.65, 0.025, 0.025, 1.73)
+        features.slab("ivory", c, z + 0.58, 0.78, 0.38, 0.09)
+    for batch in (features, detail):
+        if batch.parts:
+            batch.save()
+
+
+def main(args):
+    dest = args.output.resolve()
+    if dest.is_relative_to(Path(__file__).resolve().parents[1]):
+        raise ValueError("Choose a private output folder outside this repository")
+    if not re.fullmatch("[a-z][a-z0-9_]{2,35}", args.key):
+        raise ValueError("Use a neutral lowercase level key")
+    site = Survey(args.input, args.local)
+    site.side = -1 if args.side == "right" else 1
+    dest.mkdir(parents=True, exist_ok=False)
+    scene.start(dest, args.key)
+    roads = [(line, number(p, "width", 6.6, 2.5, 50), p) for line, p in site.of("road")]
+    pavement = s.union_all(
+        [line.buffer(w / 2, quad_segs=6) for line, w, _ in roads]
+    ).intersection(site.area)
+    s.prepare(pavement)
+    start, axis, nav, rays = roadwork(site, roads, pavement)
+    scenery(site, pavement)
+    spawn = [*start, site.surface(start)[0] + 0.52]
+    path = scene.finish(dest, site.area, pavement, spawn, axis, nav)
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    from checks import report
+
+    report(dest, site, pavement, start, axis, rays, path, digest)
+    with (dest / "inventory.csv").open("w", newline="", encoding="utf8") as f:
+        table = csv.writer(f)
+        table.writerow(["input_index", "feature_kind", "crosses_boundary"])
+        table.writerows(site.review)
+    print("Verified", path.name, digest)
+
+
+if __name__ == "__main__":
+    cli = argparse.ArgumentParser()
+    choice = cli.add_mutually_exclusive_group(required=True)
+    choice.add_argument("--input", type=Path)
+    choice.add_argument("--demo", action="store_true")
+    cli.add_argument("--local", action="store_true")
+    cli.add_argument("--key", default="local_drive")
+    cli.add_argument("--side", choices=["left", "right"], default="right")
+    cli.add_argument("--output", type=Path, required=True)
+    main(cli.parse_args())

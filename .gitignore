@@ -1,0 +1,17 @@
+*
+!/.gitignore
+!/AGENTS.md
+!/CONTEXT.md
+!/README.md
+!/SKILL.md
+!/agents/
+!/agents/openai.yaml
+!/agents/CONTEXT.md
+!/scripts/
+!/scripts/*.py
+!/scripts/*.lua
+!/scripts/*.ps1
+!/scripts/CONTEXT.md
+!/scripts/requirements.txt
+!/references/
+!/references/*.md
