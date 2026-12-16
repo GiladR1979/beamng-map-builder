@@ -627,6 +627,63 @@ def check_approach(
     }
 
 
+def check_fork(
+    faces,
+    origin,
+    targets,
+    arms,
+    bank_limit,
+    grade_limit,
+    *,
+    tolerance=0.04,
+    step=0.10,
+    spacing=0.15,
+):
+    """Check every independently surveyed exit from one road split on a single level."""
+    if (
+        not isinstance(arms, dict)
+        or not isinstance(targets, dict)
+        or len(targets) < 2
+        or targets.keys() != arms.keys()
+    ):
+        raise ValueError("Supply exactly one lane and width per surveyed branch")
+    if not np.isfinite(tolerance) or tolerance < 0:
+        raise ValueError("Use a finite nonnegative tolerance")
+    controls = np.asarray([origin, *targets.values()], float)
+    if controls.shape != (len(arms) + 1, 2) or not np.isfinite(controls).all():
+        raise ValueError("Use finite XY controls")
+    for i, pt in enumerate(controls[1:]):
+        if np.min(np.linalg.norm(controls[: i + 1] - pt, axis=1)) <= 2 * tolerance:
+            raise ValueError("Overlapping fork controls")
+    results = {}
+    for name, goal in targets.items():
+        try:
+            lane, width = arms[name]
+            if (
+                not isinstance(lane, s.LineString)
+                or lane.is_empty
+                or lane.has_z
+                or width is None
+            ):
+                raise ValueError("Use a 2D lane and full test width")
+            ends = s.get_coordinates(lane)[[0, -1]]
+            error = np.linalg.norm(ends - [origin, goal], axis=1)
+            if not np.isfinite(error).all() or error.max() > tolerance:
+                raise ValueError("Lane does not reach both controls in order")
+            results[name] = check_approach(
+                faces,
+                lane,
+                bank_limit,
+                grade_limit,
+                width=float(width),
+                step=step,
+                spacing=spacing,
+            )
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"Branch {name}: {exc}") from exc
+    return results
+
+
 def check_parking(faces, envelopes, tyres, keep_clear, *, margin=0.2, tolerance=0.05):
     """Return maximum absolute tyre height error after static access checks."""
     bodies = np.asarray(envelopes, dtype=object)

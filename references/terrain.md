@@ -111,3 +111,17 @@ Use `check_low_hits(expected, observed, minimum)` to compare an independent plan
 A road axis through parking can leave a large gap to a correctly located stop. Verify the lane against pavement edges, kerb pairs and overhead imagery. Use a matching municipal direction when neighbouring streets run close together. Keep shared junction and path nodes, compare actual intersections and sample both wheel tracks before and after a change. Avoid extrapolating across long gaps in the survey.
 
 On an elevated sidewalk, seat the pole on the exported paving and measure the path to the kerb on that level. The terrain beneath the bridge can give a valid but unrelated height. A broad decorative finish can have holes near the boarding edge. Check successive points between the waiting area and the road. Record steep banks separately and leave accessibility unverified until measured.
+
+## Forks beside a bridge or ramp
+
+Draw a control point at the split and one beyond the blend on **each** continuation. Survey the endpoints independently of the paths being checked. Start with a 12 m scan and extend it around the first bend or to the next joint if a problem could lie farther out. A short straight central trace can miss a step under a tyre on the turning arm.
+
+Pass the exported, upward-facing triangles on one road level to `check_fork(faces, origin, targets, arms, bank_limit, grade_limit)`. The origin is a pair of XY coordinates in metres. Supply two dictionaries with the same branch names. In targets, give the XY end control for each name. In arms, give a pair containing an outward XY LineString and the full width to test in metres. Use separate lanes around tight bends if a swept sampling grid folds over itself. The function checks the complete strip on every branch at 10 cm intervals and no more than 15 cm across. Adjust step and spacing to the mesh. The default endpoint tolerance is 4 cm. A branch must reach its own endpoint. The function cannot discover branches missing from the reference survey.
+
+Measure the seam against both surfaces before combining them, including the last section of the ramp. A higher overlapping face can mask a second road layer. Fit a common edge elevation where two arms meet and taper the slope into each branch separately. Recheck parked vehicles, the underside, the lower road and all unrelated ends of each edited link.
+
+## Shelves and paired stops
+
+Where a street runs beside a lower access road, compare heights across the entire parking space or platform. A stop can be closer to the lower road in plan. Identify the served lane by the boarding edge, barriers and direction of travel. Build the retaining face and walk from that lane. Sample the exported top, both ends, the route to the kerb and the swept lower lane. Compare four tyre positions on a parking shelf with the actual road surface. Exclude travel lanes, paths and obstructions. Some municipal pavement outlines include marked parking.
+
+Compare stop identifiers, seat and canopy counts, name panels and orientation separately after every road fit. A separate pole can keep the total sign count constant while a shelter disappears. A pair of canopies at a single marked stop can share a route flag. Preserve the boarding gap. Record uncertainty about height, shelter position and accessibility.

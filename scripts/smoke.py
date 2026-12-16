@@ -758,6 +758,51 @@ class Checks(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Missing support"):
             check_approach(self.strip(), lane, 0.12, 0.25, width=8.2)
 
+    def test_fork_all_branches(self):
+        from checks import check_fork
+
+        a = s.LineString([(0, 0), (15, 0)])
+        b = s.LineString([(0, 0), (12, 9)])
+        faces = self.strip(-3, 18, -4, 13)
+        targets = {"main": (15, 0), "ramp": (12, 9)}
+        arms = {"main": (a, 3.5), "ramp": (b, 3.2)}
+
+        def run(mesh, branches):
+            return check_fork(mesh, (0, 0), targets, branches, 0.12, 0.17)
+
+        self.assertEqual(set(run(faces, arms)), set(targets))
+        # A straight-through scan misses a lip past the twelfth metre.
+        fault = np.vstack([faces, self.strip(11.1, 11.4, 8.35, 8.75, 0.23)])
+        check_approach(fault, a, 0.12, 0.17, width=3.5)
+        with self.assertRaisesRegex(ValueError, "ramp"):
+            run(fault, arms)
+        for bad in (
+            {"main": (a, 3.5)},
+            {**arms, "ramp": (a, 3.2)},
+            {**arms, "ramp": (s.reverse(b), 3.2)},
+            {**arms, "ramp": (s.LineString([(1, 0), (12, 9)]), 3.2)},
+            {**arms, "ramp": (b, None)},
+            {**arms, "spare": (b, 3.2)},
+        ):
+            with self.assertRaises(ValueError):
+                run(faces, bad)
+
+    def test_fork_controls(self):
+        from checks import check_fork
+
+        faces = self.strip(-2, 12, -3, 12)
+        branches = {
+            "a": (s.LineString([(0, 0), (9, 0)]), 3),
+            "b": (s.LineString([(0, 0), (0, 9)]), 3),
+        }
+        for targets in (
+            {"a": (9, 0), "b": (9, 0)},
+            {"a": (9, 0), "b": (0, np.nan)},
+            {"a": (9, 0), "b": (0, 0)},
+        ):
+            with self.assertRaises(ValueError):
+                check_fork(faces, (0, 0), targets, branches, 0.1, 0.2)
+
     def test_full_width_slopes(self):
         lane = s.LineString(((0, 0), (10, 0)))
         faces = self.strip()
