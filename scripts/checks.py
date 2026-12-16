@@ -61,6 +61,57 @@ def site_surfaces(layers, points, footprints):
     ]
 
 
+def check_panels(faces, expected, *, tolerance=0.002):
+    """Verify pairs of exported triangles against independently planned vertical panels."""
+    from scipy.spatial import cKDTree
+
+    tri = np.asarray(faces, dtype=float)
+    plan = np.asarray(expected, dtype=float)
+    if (
+        plan.ndim != 2
+        or plan.shape[1] != 7
+        or not len(plan)
+        or tri.shape != (len(plan), 2, 3, 3)
+        or not np.isfinite(plan).all()
+        or not np.isfinite(tri).all()
+        or not np.isfinite(tolerance)
+        or tolerance <= 0
+        or (plan[:, 5:] <= 4 * tolerance).any()
+    ):
+        raise ValueError(
+            "Expected paired XYZ triangles and finite panel specifications"
+        )
+    unit = np.linalg.norm(plan[:, 3:5], axis=1)
+    if (abs(unit - 1) > 0.001).any():
+        raise ValueError("Panel normals must be horizontal unit vectors")
+    tree = cKDTree(plan[:, :3])
+    options = tree.query_ball_point(tri.mean(axis=(1, 2)), tolerance)
+    if any(len(indices) != 1 for indices in options):
+        raise ValueError("Unexpected or ambiguous panel centre")
+    ix = np.array([a[0] for a in options])
+    if len(set(ix)) != len(plan):
+        raise ValueError("Duplicate panel")
+    normal = plan[ix, 3:5] / unit[ix, None]
+    horizontal = normal[:, ::-1] * [-1, 1]
+    local = tri - plan[ix, None, None, :3]
+    depth = np.einsum("nijk,nk->nij", local[..., :2], normal)
+    across = np.einsum("nijk,nk->nij", local[..., :2], horizontal)
+    uv = np.stack([across, local[..., 2]], axis=-1)
+    extent = plan[ix, None, None, 5:] / 2
+    if (abs(depth) > tolerance).any() or (abs(abs(uv) - extent) > tolerance).any():
+        raise ValueError("Panel corner outside the planned rectangle")
+    # Map each vertex to a corner. The two triangles must use the same
+    # diagonal, with each of its endpoints appearing twice.
+    corners = np.sign(uv).astype(int)
+    if corners.sum(axis=(1, 2)).any():
+        raise ValueError("Invalid panel diagonal")
+    a = corners[:, :, 1] - corners[:, :, 0]
+    b = corners[:, :, 2] - corners[:, :, 0]
+    if (a[..., 0] * b[..., 1] - a[..., 1] * b[..., 0] != 4).any():
+        raise ValueError("Reversed or degenerate panel triangle")
+    return len(plan)
+
+
 def resolve_footprints(current, reviewed, *, min_overlap=0.995):
     """Relink reviewed footprints by mutual area overlap after a rebuild."""
     if (

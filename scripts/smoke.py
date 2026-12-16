@@ -20,6 +20,38 @@ from survey import Survey, example
 
 
 class Checks(unittest.TestCase):
+    def test_stop_panels(self):
+        from checks import check_panels
+
+        corners = np.array([[1, 4, 2], [1, 6, 2], [1, 6, 3], [1, 4, 3]], float)
+        front = corners[[[0, 1, 2], [0, 2, 3]]]
+        back = corners[[[3, 2, 1], [3, 1, 0]]] - [0.08, 0, 0]
+        spec = [[1, 5, 2.5, 1, 0, 2, 1], [0.92, 5, 2.5, -1, 0, 2, 1]]
+        self.assertEqual(check_panels([back, front + 0.0003], spec), 2)
+        for bad in [
+            [front],
+            [front, front],
+            [front, back, back],
+            [front[:, ::-1], back],
+            [front + [0, 0.01, 0], back],
+            [front[[0, 0]], back],
+            [front * np.nan, back],
+            [corners[[[0, 1, 2], [3, 0, 1]]], back],
+        ]:
+            with self.assertRaises(ValueError):
+                check_panels(bad, spec)
+        for bad in [
+            [],
+            [spec[0], spec[0]],
+            [[1, 5, 2.5, 0, 0, 2, 1]],
+            [[1, 5, 2.5, 1, 0, -2, 1]],
+        ]:
+            with self.assertRaises(ValueError):
+                check_panels([front, back][: len(bad)], bad)
+        for tolerance in [0, -1, float("nan"), 0.5]:
+            with self.assertRaises(ValueError):
+                check_panels([front, back], spec, tolerance=tolerance)
+
     def test_resolve_footprints(self):
         from checks import resolve_footprints
 
@@ -160,6 +192,29 @@ class Checks(unittest.TestCase):
         bus_stops(site, s.box(-20, -4, 20, 4), m)
         self.assertEqual(len(m.parts["amber"]), 1)
         self.assertNotIn("teal", m.parts)
+
+    def test_platform_without_pole_clearance(self):
+        from build import bus_stops
+        from mesh import Mesh
+
+        site = Survey(self.save(), local=True)
+        site.features.extend(
+            [
+                (
+                    "bus_stop",
+                    s.Point(0, -8),
+                    {"ref": "007", "shelter": "yes", "bench": "no"},
+                ),
+                ("bus_sign", s.Point(5, -8), {"ref": "007"}),
+            ]
+        )
+        blocked = s.union(s.box(-20, -4, 20, 4), s.box(3, -9, 7, -7))
+        site.flags.clear()
+        detail = Mesh("shared", False)
+        bus_stops(site, blocked, detail)
+        self.assertEqual(len(detail.parts["amber"]), 1)
+        self.assertIn("teal", detail.parts)
+        self.assertEqual(site.flags, [])
 
     def test_platform_input(self):
         for kind, x in [("bus_stop", -10), ("bus_sign", -6)]:

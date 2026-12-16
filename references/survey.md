@@ -64,3 +64,9 @@ A municipal post and a platform can describe the same sign. Import separate obse
 Unmatched signs get a review note and a separate placement attempt under the usual clearance rules. A failed platform cannot suppress a sign. Keep roof and bench evidence on the platform. For textured maps, move the matching name panel to the timetable or to the pole below its route plate. Count exported panels by platform. Check the normal of each face and the view from an approaching vehicle.
 
 Inspect the surface under each seat. When extending paving onto a verge, clip the footprint to the original terrain triangles on every affected tile and follow each face in elevation. Preserve the collision layer. Report omitted patches, especially on steep slopes. Inspect the joint between parking bays and the driving aisle as well.
+
+### A stop marker in the road
+
+Compare the original survey points before trying to place a separate sign. A shelter may have space for a panel even when there is no clear spot for another pole. Do not use a displaced candidate pole as evidence of the distance between two sources. Test the case where only a platform fits. Keep conflicting IDs, missing models and repeated codes in the review.
+
+A timetable point may mark the bus on the carriageway. Compare the dated feed to the physical stop, the original mapped point and each intervening road. A point on the opposite side, an ambiguous code or a large offset needs a visual check from both locations. Keep the source offset in the report even when the shelter is confirmed. Pin a reviewed exception to the original feature identity, model and measured footprint. Reject a changed footprint until it is reviewed. Check that there is only one name at the approved site and no second flag at the conflicting location. See [the exported face check](verification.md#name-plates-on-shelters-and-signposts).
