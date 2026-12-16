@@ -46,3 +46,13 @@ For custom parked props, run `check_parking(faces, envelopes, tyres, keep_clear,
 Keep a stable source identifier for each junction. The same display label may occur at several sites. Compare each point with the nearest tested driving lane and pedestrian route independently. Inspect offsets in the imagery before adding a road. A point can mark a median, a private entrance, a walkway or the centre of a large intersection. Matching a nearby route does not establish its turn permissions or vertical level.
 
 Review industrial structures against imagery and land use. The builder accepts polygon footprints tagged `man_made=storage_tank` or `building=storage_tank` and leaves off residential windows. Supply a single footprint for each shell, retaining the measured outline. Reconcile overlapping building records first. A point gives no radius and is flagged for review. Check inferred heights, roof forms, adjacent service access and the clearance under any overhead structure separately.
+
+## Bus stop equipment
+
+Track a stop as a place to board separately from the stop position in the traffic lane. Reconcile the provider's stable stop code and horizontal offset before assigning street assets. Check the side of the road and level, especially under ramps or near parking entrances. A panorama can be centred on a different road from the one requested. Record the camera and the photographed feature separately.
+
+Use a `bus_stop` point at the centre of the furniture. The importer also accepts `highway=bus_stop` and `public_transport=platform` with `bus=yes` on points. It models the stop flag, roof and bench separately. Set `bench=yes` for a verified bench even when `shelter=no`. Unknown fields trigger a review note and the builder adds only the known equipment plus the stop flag. A shelter tag alone gives no timetable or proof of a particular route.
+
+Check the whole canopy, bench and pole against the footway, stairs, building entrances, parallel lanes and earlier stops. The generic builder checks road, path, building, stop and boundary clearances. It skips cramped or steep sites and adds a review note. Inspect those gaps manually. Also check railings, overhead clearances, signals, trees and parked vehicles on the finished map. When replacing tiled furniture, rebuild affected tiles and verify the old objects have disappeared before packing. Compare saved paths and driving probes before and after.
+
+The generic builder uses non-colliding scenery with unlabelled flags. Keep identifiers and names in the private survey. For a custom layout, record what was omitted, what was reduced to a smaller model and which features are inferred. Check both sides of a roadside sign at street level.

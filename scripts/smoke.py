@@ -20,6 +20,67 @@ from survey import Survey, example
 
 
 class Checks(unittest.TestCase):
+    def test_stop_furniture(self):
+        from build import bus_stops
+        from mesh import Mesh
+        from survey import kind
+
+        self.assertEqual(kind({"highway": "bus_stop"}), "bus_stop")
+        self.assertEqual(
+            kind({"public_transport": "platform", "bus": "yes"}), "bus_stop"
+        )
+        self.assertNotEqual(
+            kind({"public_transport": "platform", "train": "yes"}), "bus_stop"
+        )
+        site = Survey(self.save(), local=True)
+        for roof, seat in [
+            ("yes", "yes"),
+            ("no", "yes"),
+            ("yes", "no"),
+            ("no", "no"),
+            (None, None),
+        ]:
+            site.features = [v for v in site.features if v[0] != "bus_stop"]
+            site.flags.clear()
+            site.features.append(
+                ("bus_stop", s.Point(0, -8), {"shelter": roof, "bench": seat})
+            )
+            m = Mesh("flags", False)
+            taken = bus_stops(site, s.box(-20, -4, 20, 4), m)
+            self.assertTrue(taken.covers(s.Point(0, -8)))
+            self.assertEqual("teal" in m.parts, roof == "yes")
+            self.assertEqual("bark" in m.parts, seat == "yes")
+            self.assertEqual(bool(site.flags), roof is None)
+            self.assertIn("amber", m.parts)
+            for pieces in m.parts.values():
+                for triangles, _ in pieces:
+                    self.assertTrue(
+                        s.covers(taken, s.points(triangles[:, :, :2])).all()
+                    )
+
+    def test_stop_clearance(self):
+        for x, y in [(-20, -8), (-20, -8), (0, 0), (75, -8), (-25, -16), (7, 10)]:
+            self.data["features"].append(
+                {
+                    "type": "Feature",
+                    "geometry": {"type": "Point", "coordinates": [x, y]},
+                    "properties": {
+                        "highway": "bus_stop",
+                        "shelter": "yes",
+                        "bench": "no",
+                        "name": "Private location token",
+                        "ref": "do-not-export",
+                    },
+                }
+            )
+        dest, result = self.build("platforms")
+        self.assertEqual(result["features"]["bus_stop"], 6)
+        self.assertEqual(sum("Bus stop omitted" in i for i in result["issues"]), 5)
+        with ZipFile(dest / "trial.zip") as z:
+            for path in z.namelist():
+                for value in [b"Private location token", b"do-not-export"]:
+                    self.assertNotIn(value, z.read(path))
+
     def test_site_surfaces(self):
         from checks import site_surfaces
 

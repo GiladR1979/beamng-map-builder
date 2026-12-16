@@ -74,6 +74,7 @@ def kind(p):
                 "stairs",
                 "building",
                 "tree",
+                "bus_stop",
                 "hump",
                 "crossing",
                 "signal",
@@ -92,6 +93,10 @@ def kind(p):
     if storage_tank(p) or p.get("building") not in (None, "no"):
         return "building"
     h = p.get("highway")
+    if h == "bus_stop" or (
+        p.get("public_transport") == "platform" and p.get("bus") == "yes"
+    ):
+        return "bus_stop"
     if h == "crossing":
         return "crossing"
     if h == "steps":
@@ -229,7 +234,7 @@ class Survey:
                     and k in ("building", "play")
                     and part.area > 1
                     or part.geom_type == "Point"
-                    and k in ("tree", "hump", "crossing", "play", "signal")
+                    and k in ("tree", "hump", "crossing", "play", "signal", "bus_stop")
                 ):
                     pass
                 else:

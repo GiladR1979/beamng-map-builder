@@ -181,6 +181,80 @@ def stair_treads(line, width, count, pavement):
             yield j, center, axis, shape
 
 
+def bus_stops(site, obstacles, detail):
+    """Place only surveyed furniture and retain the whole footprint for clearance."""
+    stops = site.of("bus_stop")
+    if not stops:
+        return obstacles
+    lines = s.STRtree([g for g, _ in site.of("road")])
+    for pos, tags in stops:
+        c = np.asarray(pos.coords[0])
+        line = lines.geometries[lines.nearest(pos)]
+        at = line.project(pos)
+        lane, axis = point(line, at)
+        normal = left(axis)
+        if (lane - c) @ normal < 0:
+            normal = -normal
+        roof = tags.get("shelter") == "yes"
+        bench = tags.get("bench") == "yes"
+        if any(tags.get(k) not in ("yes", "no") for k in ("shelter", "bench")):
+            site.flags.append("Bus stop furniture partly unknown. Check the platform.")
+        size = (1.86, 0.78) if roof else (1.49, 0.46) if bench else (0.37, 0.16)
+        footprint = s.Polygon(
+            [
+                c + axis * x * size[0] + normal * y * size[1]
+                for x, y in [(-1, -1), (-1, 1), (1, 1), (1, -1)]
+            ]
+        )
+        z = site.base(c)[0]
+        ground = site.base(s.get_coordinates(footprint))
+        if (
+            line.distance(pos) > 22
+            or not site.area.covers(footprint)
+            or obstacles.distance(footprint) < 0.20
+            or abs(ground - z).max() > 0.21
+        ):
+            site.flags.append(
+                "Bus stop omitted. Check road, grade, access and footprint."
+            )
+            continue
+        obstacles = obstacles.union(footprint)
+        pole = c + axis * (1.49 if roof else 1.13 if bench else 0)
+        detail.slab("trim", pole, z - 0.34, 0.08, 0.08, 2.59, axis)
+        detail.slab("amber", pole, z + 1.68, 0.61, 0.08, 0.5, axis)
+        detail.slab("ivory", pole, z + 2.18, 0.61, 0.08, 0.12, axis)
+        if roof:
+            detail.slab("teal", c, z + 2.34, 3.62, 1.46, 0.095, axis)
+            for sign in (-1, 1):
+                detail.slab(
+                    "trim",
+                    c + sign * axis * 1.54 - normal * 0.44,
+                    z - 0.34,
+                    0.09,
+                    0.10,
+                    2.74,
+                    axis,
+                )
+            detail.slab("pane", c - normal * 0.55, z + 0.22, 0.96, 0.067, 1.86, axis)
+            detail.slab("ivory", c - normal * 0.50, z + 0.69, 0.82, 0.04, 1.28, axis)
+        if bench:
+            for sign in (-1, 1):
+                detail.slab(
+                    "trim", c + axis * 0.65 * sign, z - 0.34, 0.087, 0.27, 0.81, axis
+                )
+            for j in range(4):
+                detail.slab(
+                    "bark",
+                    c + normal * 0.117 * (j - 1.5),
+                    z + 0.45,
+                    1.78,
+                    0.097,
+                    0.058,
+                    axis,
+                )
+    return obstacles
+
+
 def scenery(site, pavement):
     ground = Mesh("ground")
     bank = site.area.buffer(25).difference(pavement.buffer(-0.18))
@@ -280,6 +354,7 @@ def scenery(site, pavement):
                                 base + height / levels * 0.44,
                             )
     obstacles = circulation.union(s.union_all(blocks))
+    obstacles = bus_stops(site, obstacles, detail)
     for pos, p in site.of("tree"):
         c = np.array(pos.coords[0])
         if obstacles.distance(pos) < 0.9:

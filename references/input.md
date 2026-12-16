@@ -12,6 +12,7 @@ Supply UTF-8 GeoJSON with a single FeatureCollection. The only required features
 | stairs | LineString | Ordered bottom to top or descending. Optional signed rise, step_count and width. Match both landings to surveyed ground. |
 | play | Point or Polygon | Approximate play equipment where clearance allows. |
 | tree | Point | Optional height. Simplified canopy and trunk. |
+| bus_stop | Point | Place the equipment centre off the pavement and paths. Set `shelter` and `bench` independently to `yes` or `no`. Missing evidence is reported. |
 | hump | Point | Snaps to the nearest road. Optional height and length. Defaults are 0.08 and 4.5. |
 | crossing | Point | Zebra paint oriented across the nearest road. No height change. |
 | signal | Point | One approach on a road centerline. Set integer junction, phase and direction as described in [the driving guide](driving.md). |
