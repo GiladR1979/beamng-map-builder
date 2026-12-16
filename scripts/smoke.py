@@ -794,6 +794,55 @@ class Checks(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "positive"):
             check_approach(faces, lane, 0.08, 0.20, step=0)
 
+    def test_posted_opening(self):
+        from checks import check_low_hits
+
+        plan = [[1, -1, 4, 0, 3, 5.35], [1, 1, 4, 2, 3.02, 5.35]]
+        actual = [[1, 1, 4, 2, 3.02, 2.33], [1, -1, 4, 0, 3, 2.35]]
+        self.assertAlmostEqual(check_low_hits(plan, actual, 2.20), 2.33)
+        for failed in (
+            actual[1:],
+            actual + actual,
+            [*actual, [2, 0, 4, 1, 3, 2.35]],
+            [],
+        ):
+            with self.assertRaises(ValueError):
+                check_low_hits(plan, failed, 2.20)
+        with self.assertRaises(ValueError):
+            check_low_hits(plan + plan, actual, 2.20)
+        with self.assertRaises(ValueError):
+            check_low_hits(plan, actual, 2.34)
+        for k, wrong in enumerate((1.1, 0, 4.1, 2.1, 3.24, 2.40)):
+            broken = np.array(actual, float)
+            broken[0, k] = wrong
+            with self.assertRaises(ValueError):
+                check_low_hits(plan, broken, 2.20)
+        with self.assertRaises(ValueError):
+            check_low_hits(plan, actual, np.nan)
+
+    def test_inclined_joint(self):
+        from checks import check_transition
+
+        ramp = self.strip()
+        ramp[:, :, 2] = 0.145 * ramp[:, :, 0]
+        points = [[1, 1, 0.145], [1.4, 1, 0.203], [1.8, 1, 0.261]]
+        self.assertAlmostEqual(check_transition(ramp, points, 0.16, 0.01), 0.145)
+        # All stations look close to design alone, but the brief step is too high.
+        edge = self.strip(1.38, 1.42, 0.9, 1.1, 0.217)
+        with self.assertRaisesRegex(ValueError, "residual"):
+            check_transition(np.vstack([ramp, edge]), points, 0.2, 0.01)
+        with self.assertRaisesRegex(ValueError, "grade"):
+            check_transition(ramp, points, 0.14, 0.01)
+        for broken in (
+            [],
+            points[:1],
+            points[:1] * 2,
+            [[1, 1, 0.14], [2, 1, np.nan]],
+            points + [[14, 1, 2.03]],
+        ):
+            with self.assertRaises(ValueError):
+                check_transition(ramp, broken, 0.17, 0.01)
+
     def test_join(self):
         from checks import check_join
 

@@ -474,6 +474,76 @@ def check_join(first, second, samples, max_spread, tolerance=0.10):
     return float(spread.max())
 
 
+def check_transition(faces, samples, grade_limit, residual_limit, *, tolerance=0.03):
+    """Check one ordered run against its designed rise, including close to a joint."""
+    q = np.asarray(samples, dtype=float)
+    limits = np.array([grade_limit, residual_limit, tolerance], float)
+    if (
+        q.ndim != 2
+        or q.shape[1] != 3
+        or len(q) < 2
+        or not np.isfinite(q).all()
+        or not np.isfinite(limits).all()
+        or min(limits) < 0
+    ):
+        raise ValueError("Use at least two finite XYZ points and nonnegative limits")
+    distance = np.linalg.norm(np.diff(q[:, :2], axis=0), axis=1)
+    if (distance < 1e-6).any():
+        raise ValueError("Separate consecutive stations in XY")
+    ids, z = intersections(faces, q[:, :2])
+    high = np.full(len(q), -np.inf)
+    np.maximum.at(high, ids, z)
+    if not np.isfinite(high).all():
+        raise ValueError("Missing support on the transition")
+    offset = high - q[:, 2]
+    grade = abs(np.diff(high)) / distance
+    for name, values, limit in (
+        ("height", abs(offset), tolerance),
+        ("residual", abs(np.diff(offset)), residual_limit),
+        ("grade", grade, grade_limit),
+    ):
+        if values.max() > limit + 1e-9:
+            raise ValueError(f"Check {name} at sample {values.argmax()}")
+    return float(grade.max())
+
+
+def check_low_hits(expected, observed, minimum, *, tolerance=0.025, position=0.005):
+    """Match every low ceiling return to one expected probe and roof elevation."""
+    limits = np.asarray([minimum, tolerance, position], float)
+    if not np.isfinite(limits).all() or minimum <= 0 or min(limits) < 0:
+        raise ValueError("Use positive headroom and finite nonnegative tolerances")
+
+    def indexed(rows):
+        data = np.asarray(rows, float)
+        if (
+            data.ndim != 2
+            or data.shape[1] != 6
+            or not len(data)
+            or not np.isfinite(data).all()
+        ):
+            raise ValueError("Use six finite values per low-clearance probe")
+        keys = data[:, :2]
+        if (keys != np.floor(keys)).any() or (abs(keys) > 2**53 - 1).any():
+            raise ValueError("Use exact integer station and track identifiers")
+        result = {tuple(row[:2]): row[2:] for row in data}
+        if len(result) != len(data):
+            raise ValueError("Repeated station and track")
+        return result
+
+    plan, actual = indexed(expected), indexed(observed)
+    if plan.keys() != actual.keys():
+        raise ValueError("Unexpected or missing low-clearance probes")
+    for key, ref in plan.items():
+        hit = actual[key]
+        if np.max(abs(ref[:3] - hit[:3])) > position:
+            raise ValueError(f"Check probe position at {key}")
+        if min(ref[3] - ref[2], hit[3]) < minimum - 1e-9:
+            raise ValueError(f"Insufficient headroom at {key}")
+        if abs(hit[2] + hit[3] - ref[3]) > tolerance:
+            raise ValueError(f"Check roof elevation at {key}")
+    return float(min(hit[3] for hit in actual.values()))
+
+
 def check_approach(
     faces,
     lane,
