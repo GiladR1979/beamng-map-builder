@@ -8,6 +8,21 @@ Check repeated elevation values over long slopes against spot heights, adjacent 
 
 Use separate collision surfaces wherever one height per horizontal position is insufficient. Fit each ramp end to the final triangles of the receiving surface at both wheel tracks and across the entire width. Sample the last metres of both surfaces, including the join. Check for gaps, steps, sudden changes of grade and excessive crossfall. A clear centerline can still leave one wheel unsupported.
 
+## Sample a bend or portal
+
+Use `check_approach` from [checks.py](../scripts/checks.py) on the final, transformed XYZ triangles of a single driven level. Include both ends of the join and any hillside or wall faces that could carry a wheel. Leave overhead decks out. Draw an XY lane centerline through the bend. The following check uses fictional geometry and illustrative slope limits.
+
+```python
+import shapely as s
+from checks import check_approach
+
+faces = [[[-2, -3, 0], [20, -3, 0], [-2, 9, 0]]]
+lane = s.LineString([(0, 0), (3, 0), (5, 1)])
+result = check_approach(faces, lane, bank_limit=.08, grade_limit=.20, track=1.6)
+```
+
+The default interval is at most 0.10 m. This helps detect a short rise along one wheel path between coarse stations. For each station the function takes the highest upward hit at the center and both wheels. Missing support fails. Bank is the absolute difference in wheel heights divided by track width. Grade is the largest vertical change on any of the three strips divided by centerline distance. Both are ratios. Choose limits for the site and vehicle. Use a smaller interval for a narrow feature and repeat at the outside edges. Include engine tests in both directions.
+
 ## Check a covered section
 
 The single-surface generator does not create bridges. For custom geometry, use `check_span` in [checks.py](../scripts/checks.py) after export. Supply two independent arrays of triangles shaped `(faces, 3, 3)` in level XYZ metres, with object transforms already applied. Separate the upward lower road from the overhead assembly. Include the lowest beams and underside faces in the assembly. Exclude the floor and unrelated lower levels. Keep the sample set inside the intended covered footprint.
@@ -32,3 +47,9 @@ For a confirmed shared-vertex problem, retriangulate locally or move the interna
 For straight routes aligned with a regular pavement grid, change the grid origin before clipping the pavement. The [builder](../scripts/build.py) uses a fixed fractional offset in each axis. The [triangulator](../scripts/mesh.py) computes both sides of each shared grid edge from the same integer index. Neither operation shifts a survey location. Check coverage after clipping, including any holes. This reduces coincident edges and does not guarantee every ray will hit.
 
 After blending a portal into the terrain, repeat the clearance checks against the extended walls. A wall that cleared the original endpoint may now cross the first turn. Clip only the wall facing the same-level approach and keep the opposite bank. Verify the floor, sight line and swept width on both sides.
+
+## Compare near and distant views
+
+When a surveyed divider or bay replaces a generated strip, reserve the footprint in the generic pass. Retain survey lines as clearance controls. Inspect the new surface from the driver seat. A second sidewalk only a few centimetres higher can hide an entire painted island while every collision check passes.
+
+Inspect hills from a distance as well as at street level. Coloring each triangle independently can create hard wedges on otherwise continuous terrain. Use a shared world-space texture projection and shading normals across tile seams. Use only vegetation or soil estimates that the project's source permissions allow, with original texture detail. Keep any separately surveyed rock faces. On a shading-only rebuild compare all exported positions, face indices or reconstructed triangles and collision flags with the prior geometry. Repeat the game checks.

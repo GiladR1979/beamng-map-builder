@@ -59,6 +59,57 @@ def check_span(lower, overhead, samples, required, tolerance=0.10):
     return float(min(ceiling - floor))
 
 
+def check_approach(faces, lane, bank_limit, grade_limit, *, track=1.6, step=0.10):
+    """Measure bank and longitudinal wheel slopes on a single exported road level."""
+    limits = np.asarray([track, step, bank_limit, grade_limit], dtype=float)
+    if not np.isfinite(limits).all() or min(limits) <= 0:
+        raise ValueError("Use finite positive dimensions and slope limits")
+    if (
+        not isinstance(lane, s.LineString)
+        or lane.is_empty
+        or lane.has_z
+        or not lane.is_valid
+        or lane.length <= 0
+        or not lane.is_simple
+    ):
+        raise ValueError("Use one simple XY lane line of positive length")
+    count = int(np.ceil(lane.length / step)) + 1
+    d = np.linspace(0, lane.length, count)
+
+    def at(v):
+        return s.get_coordinates(s.line_interpolate_point(lane, v))
+
+    u = at(d + 0.50) - at(np.maximum(0, d - 0.50))
+    length = np.linalg.norm(u, axis=1)
+    if (length < 1e-6).any():
+        raise ValueError("Check for a folded approach")
+    across = np.column_stack([-u[:, 1], u[:, 0]]) / length[:, None]
+    xy = (
+        at(d)[:, None, :]
+        + across[:, None, :] * np.array([-track / 2, 0, track / 2])[:, None]
+    )
+    ids, hits = intersections(faces, xy.reshape(-1, 2))
+    z = np.full((count, 3), -np.inf)
+    np.maximum.at(z.ravel(), ids, hits)
+    missing = np.flatnonzero(~np.isfinite(z).all(axis=1))
+    if len(missing):
+        raise ValueError(f"Missing support at {d[missing[0]]:.2f} m")
+    bank = abs(z[:, 0] - z[:, 2]) / track
+    grade = abs(np.diff(z, axis=0)) / np.diff(d)[:, None]
+    if bank.max() > bank_limit + 1e-9:
+        raise ValueError(f"Check bank at {d[bank.argmax()]:.2f} m ({bank.max():.1%})")
+    if grade.max() > grade_limit + 1e-9:
+        i = grade.max(axis=1).argmax()
+        raise ValueError(
+            f"Check grade between {d[i]:.2f} and {d[i + 1]:.2f} m ({grade.max():.1%})"
+        )
+    return {
+        "stations": count,
+        "max_bank": float(bank.max()),
+        "max_grade": float(grade.max()),
+    }
+
+
 def wheel_tracks(site, start, axis):
     """Sample a representative axle pair at spawn and along every lane route."""
     along = np.array([-1.35, 1.35])[:, None]

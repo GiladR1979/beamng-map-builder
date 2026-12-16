@@ -12,7 +12,7 @@ import numpy as np
 import shapely as s
 from build import main
 from challenge import package
-from checks import check_span, routes, wheel_tracks
+from checks import check_approach, check_span, routes, wheel_tracks
 from mesh import triangulate
 from signals import approaches
 from survey import Survey, example
@@ -239,6 +239,25 @@ class Checks(unittest.TestCase):
         self.assertAlmostEqual(s.area(triangles).sum(), block.area)
         self.assertLess(block.symmetric_difference(s.union_all(triangles)).area, 1e-8)
         self.assertFalse(np.any(np.isclose(faces, 0)))
+
+    def test_portal(self):
+        lane = s.LineString([(0, 0), (5, 0)])
+        faces = np.array([[[-1, -3, 0], [12, -3, 0], [-1, 7, 0]]], dtype=float)
+        faces[:, :, 2] = faces[:, :, 1] * 0.02
+        result = check_approach(faces, lane, 0.08, 0.20)
+        self.assertEqual(result["stations"], 51)
+        self.assertAlmostEqual(result["max_bank"], 0.02)
+        # A narrow rise between metre stations on the left wheel path.
+        bump = np.array([[[1.39, 0.45, 0.33], [1.61, 0.45, 0.33], [1.5, 1.28, 0.33]]])
+        with self.assertRaisesRegex(ValueError, "bank at 1.50"):
+            check_approach(np.vstack([faces, bump]), lane, 0.08, 0.20)
+        with self.assertRaisesRegex(ValueError, "support"):
+            check_approach(faces + [1.1, 0, 0], lane, 0.08, 0.20)
+        faces[:, :, 2] += faces[:, :, 0] * 0.28
+        with self.assertRaisesRegex(ValueError, "grade"):
+            check_approach(faces, lane, 0.08, 0.20)
+        with self.assertRaisesRegex(ValueError, "positive"):
+            check_approach(faces, lane, 0.08, 0.20, step=0)
 
     def test_layers(self):
         deck = np.array([[[0.0, 0.0, 1.0], [6.0, 0.0, 1.6], [0.0, 6.0, 1.0]]])
