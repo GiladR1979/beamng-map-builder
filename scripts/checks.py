@@ -121,6 +121,38 @@ def check_span(lower, overhead, samples, required, tolerance=0.10):
     return float(min(ceiling - floor))
 
 
+def check_join(first, second, samples, max_spread, tolerance=0.10):
+    """Check both collision surfaces at XYZ samples within a shared lane footprint."""
+    q = np.asarray(samples, dtype=float)
+    if (
+        q.ndim != 2
+        or q.shape[1] != 3
+        or not len(q)
+        or not np.isfinite(q).all()
+        or not np.isfinite([max_spread, tolerance]).all()
+        or min(max_spread, tolerance) < 0
+    ):
+        raise ValueError("Supply finite XYZ samples and nonnegative limits")
+    low = np.full(len(q), np.inf)
+    high = np.full(len(q), -np.inf)
+    for group in (first, second):
+        p, z = intersections(group, q[:, :2])
+        missing = np.bincount(p, minlength=len(q)) == 0
+        if missing.any():
+            raise ValueError(f"Check support at sample {np.flatnonzero(missing)[0]}")
+        np.minimum.at(low, p, z)
+        np.maximum.at(high, p, z)
+    spread = high - low
+    error = np.maximum(abs(low - q[:, 2]), abs(high - q[:, 2]))
+    for name, failed in (
+        ("spread", spread > max_spread),
+        ("height", error > tolerance),
+    ):
+        if failed.any():
+            raise ValueError(f"Check {name} at sample {np.flatnonzero(failed)[0]}")
+    return float(spread.max())
+
+
 def check_approach(faces, lane, bank_limit, grade_limit, *, track=1.6, step=0.10):
     """Measure bank and longitudinal wheel slopes on a single exported road level."""
     limits = np.asarray([track, step, bank_limit, grade_limit], dtype=float)

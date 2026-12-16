@@ -367,6 +367,28 @@ class Checks(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "positive"):
             check_approach(faces, lane, 0.08, 0.20, step=0)
 
+    def test_join(self):
+        from checks import check_join
+
+        road = np.array([[[0, 0, 1], [6, 0, 1.6], [0, 6, 1]]])
+        q = [[1, 1, 1.1], [2, 1, 1.2]]
+        other = road - [0, 0, 0.03]
+        self.assertAlmostEqual(check_join(road, other, q, 0.05), 0.03)
+        hidden = np.vstack([other, road - [0, 0, 0.38]])
+        roof = road[:, ::-1] + [0, 0, 5]
+        self.assertAlmostEqual(check_span(np.vstack([road, hidden]), roof, q, 4.5), 5)
+        with self.assertRaisesRegex(ValueError, "spread at sample 0"):
+            check_join(road, hidden, q, 0.05)
+        with self.assertRaisesRegex(ValueError, "support at sample 1"):
+            check_join(road, other - [3.5, 0, 0], q, 1)
+        with self.assertRaisesRegex(ValueError, "support at sample 0"):
+            check_join(road[:, ::-1], road, q, 0.05)
+        with self.assertRaisesRegex(ValueError, "height at sample 0"):
+            check_join(road, other, [[1, 1, 3]], 0.05)
+        for points, limit in [([], 1), (q, -1), (q, np.nan), ([[0, 0, np.inf]], 1)]:
+            with self.assertRaises(ValueError):
+                check_join(road, other, points, limit)
+
     def test_layers(self):
         deck = np.array([[[0.0, 0.0, 1.0], [6.0, 0.0, 1.6], [0.0, 6.0, 1.0]]])
         soffit = deck[:, ::-1] + [0, 0, 5]
