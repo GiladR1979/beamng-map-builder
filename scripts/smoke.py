@@ -20,6 +20,33 @@ from survey import Survey, example
 
 
 class Checks(unittest.TestCase):
+    def test_edge_links(self):
+        from checks import check_edge_links
+
+        edges = np.array(
+            [[[0, 0], [2, 0]], [[2, 0], [4, 0]], [[4, 0], [6, 0]]], dtype=float
+        )
+        roads = ["a", "a", "b"]
+
+        def test(keys, labels, lines):
+            return check_edge_links(edges, roads, keys, labels, lines)
+
+        self.assertEqual(test([2, 0], ["b", "a"], edges[[2, 0]] + 0.001), 2)
+        # An inserted curb can invalidate a row even when its road stays the same.
+        for keys, labels, lines in [
+            ([0], ["a"], edges[[1]]),
+            ([0], ["b"], edges[[0]]),
+            ([0], ["a"], edges[[0], ::-1]),
+            ([0], ["a"], edges[[0]] * np.nan),
+            ([3], ["b"], edges[[2]]),
+            ([-1], ["b"], edges[[2]]),
+            ([0.1], ["a"], edges[[0]]),
+            ([0, 1], ["a"], edges[[0, 1]]),
+            ([0, 1], ["a", "a"], edges[[0]]),
+        ]:
+            with self.assertRaises(ValueError):
+                test(keys, labels, lines)
+
     def test_platform_match(self):
         from build import bus_stops
         from mesh import Mesh

@@ -76,3 +76,11 @@ Compare both lists to the actual traffic level, headroom and entry permissions. 
 ## Bridge support profiles
 
 Use street views from the lower route to distinguish round columns, ribbed rectangular piers, capitals and bearings. Record which dimensions are estimates. Check the exported shape from two heights and measure the full collision footprint against the edges of lower roads, footpaths and tracks. Include trim in headroom checks wherever it projects beyond the solid. Repeat wheel, navigation and vertical clearance tests at both levels. A road centreline test alone misses a wide footing or an overhanging cap.
+
+### False slopes under decks
+
+A terrain model can include the top of an elevated road in the ground below. Look for sudden rises in an otherwise open lower parking lot and inferred retaining walls across access. Use a photo from below to identify the usable space. Survey the lower carriageway and match the parking surface to that level. Taper any correction before both upper ramp ends. Preserve the tile seams. Refit pier footings, paving, curbs, signs, parked vehicles and lane paint to the corrected ground. Run `checks.check_approach` on the lower lane separately from each upper ramp. Measure a grid over the turning area as well as both wheel paths. Inspect headroom and both connections again in the game.
+
+### Stale frontage references
+
+Adding a single curb edge can shift the row numbers of unrelated streets. Save the road identifier and both directed XY endpoints when deriving walls or planted areas. After any geometry change, call `checks.check_edge_links(edges, road_ids, rows, expected_roads, expected_edges, tolerance=0.01)` using local metres. The first two arguments are the current edge table and corresponding road identifiers. Supply a nonempty vector of zero-based integer indices from the previous pass and its saved identifiers and endpoints in matching order. Each edge is a pair of XY points. The check returns the row count and raises a ValueError when the geometry, road or reference fails validation. Rebuild all affected sampling and frontage layers before evaluating reported staircase and entrance conflicts.

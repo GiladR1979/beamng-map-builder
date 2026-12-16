@@ -61,6 +61,43 @@ def site_surfaces(layers, points, footprints):
     ]
 
 
+def check_edge_links(
+    edges, road_ids, rows, expected_roads, expected_edges, *, tolerance=0.01
+):
+    """Confirm the road and both directed curb ends before reusing frontage rows."""
+    a = np.asarray(edges, dtype=float)
+    old = np.asarray(expected_edges, dtype=float)
+    refs = np.asarray(rows)
+    roads = np.asarray(road_ids, dtype=object)
+    saved = np.asarray(expected_roads, dtype=object)
+    if (
+        not np.isfinite(tolerance)
+        or tolerance < 0
+        or a.ndim != 3
+        or a.shape[1:] != (2, 2)
+        or roads.shape != (len(a),)
+        or refs.ndim != 1
+        or refs.dtype.kind not in "iu"
+        or not len(refs)
+        or (refs < 0).any()
+        or (refs >= len(a)).any()
+        or saved.shape != refs.shape
+        or old.shape != (len(refs), 2, 2)
+        or not np.isfinite(a).all()
+        or not np.isfinite(old).all()
+    ):
+        raise ValueError(
+            "Use finite directed XY edges and valid integer row references"
+        )
+    moved = np.linalg.norm(a[refs] - old, axis=2).max(axis=1) > tolerance
+    wrong = np.flatnonzero(moved | (roads[refs] != saved))
+    if len(wrong):
+        raise ValueError(
+            f"Rebuild frontage links from source. First stale row at offset {wrong[0]}"
+        )
+    return len(refs)
+
+
 def check_drape(ground, faces, minimum, maximum):
     """Check corners and centres of upward paving against one ground layer."""
     tri = np.asarray(faces, dtype=float)
