@@ -72,3 +72,7 @@ Before adding a connecting road, check the [junction references](survey.md#junct
 Call `checks.site_surfaces(layers, points, footprints)` with a dictionary of material or deck names to XYZ triangles, a list of XY marker positions and a dictionary of building identifiers to Shapely polygons or multipolygons. Use a shared coordinate system in metres. The result has one pair per marker. The first list contains all distinct upward hits as (label, elevation) pairs in ascending height order. The second lists the buildings covering the point, including boundary touches. An empty list of hits indicates a gap in the supplied faces.
 
 Compare both lists to the actual traffic level, headroom and entry permissions. Keep signal phases, route connectivity and wheel support as separate checks. Check the view from both ends of a parking aisle before deciding whether a turn is allowed. An open exit may have a no-entry sign facing the road.
+
+## Bridge support profiles
+
+Use street views from the lower route to distinguish round columns, ribbed rectangular piers, capitals and bearings. Record which dimensions are estimates. Check the exported shape from two heights and measure the full collision footprint against the edges of lower roads, footpaths and tracks. Include trim in headroom checks wherever it projects beyond the solid. Repeat wheel, navigation and vertical clearance tests at both levels. A road centreline test alone misses a wide footing or an overhanging cap.

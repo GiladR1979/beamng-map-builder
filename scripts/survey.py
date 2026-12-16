@@ -75,6 +75,7 @@ def kind(p):
                 "building",
                 "tree",
                 "bus_stop",
+                "bus_sign",
                 "hump",
                 "crossing",
                 "signal",
@@ -234,7 +235,16 @@ class Survey:
                     and k in ("building", "play")
                     and part.area > 1
                     or part.geom_type == "Point"
-                    and k in ("tree", "hump", "crossing", "play", "signal", "bus_stop")
+                    and k
+                    in (
+                        "tree",
+                        "hump",
+                        "crossing",
+                        "play",
+                        "signal",
+                        "bus_stop",
+                        "bus_sign",
+                    )
                 ):
                     pass
                 else:

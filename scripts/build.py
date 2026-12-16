@@ -4,6 +4,7 @@ import argparse
 import csv
 import hashlib
 import re
+from collections import Counter
 from itertools import pairwise
 from pathlib import Path
 
@@ -181,13 +182,54 @@ def stair_treads(line, width, count, pavement):
             yield j, center, axis, shape
 
 
+def platform_ref(tags):
+    """Use only a nonempty reference. Preserve leading zeroes."""
+    value = tags.get("ref")
+    return str(value).strip() if type(value) in (str, int) else ""
+
+
+def shared_platform(pos, ref, placed, lines):
+    if not ref or ref not in placed:
+        return False
+    anchor = placed[ref]
+    if anchor.distance(pos) > 15:
+        return False
+    # A divided road or a junction can put distinct platforms close together.
+    i = lines.nearest(pos)
+    if lines.nearest(anchor) != i:
+        return False
+    line = lines.geometries[i]
+
+    def side(p):
+        lane, u = point(line, line.project(p))
+        return (np.array(p.coords[0]) - lane) @ left(u)
+
+    if side(pos) * side(anchor) <= 0:
+        return False
+    return (
+        anchor.equals(pos)
+        or not lines.query(s.LineString([anchor, pos]), predicate="intersects").size
+    )
+
+
 def bus_stops(site, obstacles, detail):
     """Place only surveyed furniture and retain the whole footprint for clearance."""
     stops = site.of("bus_stop")
-    if not stops:
+    signs = site.of("bus_sign")
+    if not stops and not signs:
         return obstacles
     lines = s.STRtree([g for g, _ in site.of("road")])
-    for pos, tags in stops:
+    nstops = Counter(platform_ref(t) for _, t in stops)
+    nsigns = Counter(platform_ref(t) for _, t in signs)
+    placed = {}
+    for i, (pos, tags) in enumerate(stops + signs):
+        ref = platform_ref(tags)
+        independent = i >= len(stops)
+        if independent:
+            if nsigns[ref] == 1 and shared_platform(pos, ref, placed, lines):
+                continue
+            site.flags.append("Separate sign. Check stop reference, side and position.")
+            tags = {"shelter": "no", "bench": "no"}
         c = np.asarray(pos.coords[0])
         line = lines.geometries[lines.nearest(pos)]
         at = line.project(pos)
@@ -219,6 +261,8 @@ def bus_stops(site, obstacles, detail):
             )
             continue
         obstacles = obstacles.union(footprint)
+        if not independent and ref and nstops[ref] == 1:
+            placed[ref] = pos
         pole = c + axis * (1.49 if roof else 1.13 if bench else 0)
         detail.slab("trim", pole, z - 0.34, 0.08, 0.08, 2.59, axis)
         detail.slab("amber", pole, z + 1.68, 0.61, 0.08, 0.5, axis)

@@ -41,3 +41,5 @@ Run this from the skill directory after installing the dependencies. Edit the fi
 ```powershell
 & $python -c "import sys,json,pathlib; sys.path.insert(0,'scripts'); from survey import example; pathlib.Path(sys.argv[1]).open('x',encoding='utf8').write(json.dumps(example(),indent=2))" "$HOME/MapWork/template.geojson"
 ```
+
+For an independent bus sign survey, supply one point per sign with `kind=bus_sign` and an optional private `ref` matching the platform. See [duplicate stop signs](survey.md#duplicate-stop-signs) for the checks. Use a string when a reference contains leading zeroes.

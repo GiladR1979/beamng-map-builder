@@ -56,3 +56,11 @@ Use a `bus_stop` point at the centre of the furniture. The importer also accepts
 Check the whole canopy, bench and pole against the footway, stairs, building entrances, parallel lanes and earlier stops. The generic builder checks road, path, building, stop and boundary clearances. It skips cramped or steep sites and adds a review note. Inspect those gaps manually. Also check railings, overhead clearances, signals, trees and parked vehicles on the finished map. When replacing tiled furniture, rebuild affected tiles and verify the old objects have disappeared before packing. Compare saved paths and driving probes before and after.
 
 The generic builder uses non-colliding scenery with unlabelled flags. Keep identifiers and names in the private survey. For a custom layout, record what was omitted, what was reduced to a smaller model and which features are inferred. Check both sides of a roadside sign at street level.
+
+### Duplicate stop signs
+
+A municipal post and a platform can describe the same sign. Import separate observations as a `bus_sign` and a `bus_stop`, both points with the same private `ref`. Keep leading zeroes. Use a stop identifier, never the route number or a shared station name. The builder places platforms first. A single sign shares an existing flag only when the identifier occurs once in each layer, both points have the same closest road on the same side, their separation is at most 15 m and the link crosses no road centreline. This threshold is a screening rule. Check the platform in a street photograph.
+
+Unmatched signs get a review note and a separate placement attempt under the usual clearance rules. A failed platform cannot suppress a sign. Keep roof and bench evidence on the platform. For textured maps, move the matching name panel to the timetable or to the pole below its route plate. Count exported panels by platform. Check the normal of each face and the view from an approaching vehicle.
+
+Inspect the surface under each seat. When extending paving onto a verge, clip the footprint to the original terrain triangles on every affected tile and follow each face in elevation. Preserve the collision layer. Report omitted patches, especially on steep slopes. Inspect the joint between parking bays and the driving aisle as well.

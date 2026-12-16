@@ -20,6 +20,78 @@ from survey import Survey, example
 
 
 class Checks(unittest.TestCase):
+    def test_platform_match(self):
+        from build import bus_stops
+        from mesh import Mesh
+
+        site = Survey(self.save(), local=True)
+        baseline = site.features.copy()
+        for code, xy, n in [
+            ("sample", (5, -8), 1),
+            ("sample", (0, -8), 1),
+            ("sample", (15, -8), 1),
+            ("sample", (15.1, -8), 2),
+            ("sample", (0, 6), 2),
+            ("different", (6, -8), 2),
+            (None, (6, -8), 2),
+            ("", (6, -8), 2),
+        ]:
+            site.features = [
+                *baseline,
+                (
+                    "bus_stop",
+                    s.Point(0, -8),
+                    {"ref": "sample", "shelter": "yes", "bench": "no"},
+                ),
+                ("bus_sign", s.Point(*xy), {"ref": code}),
+            ]
+            site.flags.clear()
+            m = Mesh("sign", False)
+            bus_stops(site, s.box(-20, -4, 20, 4), m)
+            self.assertEqual(len(m.parts["amber"]), n, (code, xy))
+            self.assertEqual(bool(site.flags), n == 2)
+        for extra in ("bus_stop", "bus_sign"):
+            site.features = [
+                *baseline,
+                ("bus_stop", s.Point(0, -8), {"ref": "sample"}),
+                ("bus_sign", s.Point(4, -8), {"ref": "sample"}),
+                (extra, s.Point(8, -8), {"ref": "sample"}),
+            ]
+            m = Mesh("ambiguous", False)
+            bus_stops(site, s.box(-20, -4, 20, 4), m)
+            self.assertEqual(len(m.parts["amber"]), 3)
+        site.features = [
+            *baseline,
+            ("bus_stop", s.Point(0, -3), {"ref": "sample", "shelter": "yes"}),
+            ("bus_sign", s.Point(5, -8), {"ref": "sample"}),
+        ]
+        m = Mesh("standalone", False)
+        bus_stops(site, s.box(-20, -4, 20, 4), m)
+        self.assertEqual(len(m.parts["amber"]), 1)
+        self.assertNotIn("teal", m.parts)
+
+    def test_platform_input(self):
+        for kind, x in [("bus_stop", -10), ("bus_sign", -6)]:
+            self.data["features"].append(
+                {
+                    "type": "Feature",
+                    "geometry": {"type": "Point", "coordinates": [x, -8]},
+                    "properties": {
+                        "kind": kind,
+                        "ref": "synthetic-private-label",
+                        "bench": "no",
+                        "shelter": "yes",
+                    },
+                }
+            )
+        dest, result = self.build("mounts")
+        self.assertEqual(result["features"]["bus_sign"], 1)
+        self.assertEqual(result["features"]["bus_stop"], 1)
+        self.assertNotIn("synthetic-private-label", json.dumps(result))
+        with ZipFile(dest / "trial.zip") as z:
+            for path in z.namelist():
+                self.assertNotIn(b"synthetic-private-label", z.read(path))
+
     def test_stop_furniture(self):
         from build import bus_stops
         from mesh import Mesh
