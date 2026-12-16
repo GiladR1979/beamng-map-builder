@@ -41,9 +41,19 @@ local function onUpdate(dt,dtSim)
   if phase==0 then
     if wall<5 then return end
     local misses=0
-    for _,q in ipairs(cfg.rays) do
+    for index,q in ipairs(cfg.rays) do
       local hit=castRayStatic(vec3(q[1],q[2],q[3]+1.8), vec3(0,0,-1),4)
-      if math.abs(hit-1.8)>q[4] then misses=misses+1 end
+      if not hit or hit~=hit or math.abs(hit-1.8)>q[4] then
+        misses=misses+1
+        if misses<=12 then
+          local nearby=0
+          for _,o in ipairs({{.04,0},{-.04,0},{0,.04},{0,-.04}}) do
+            local d=castRayStatic(vec3(q[1]+o[1],q[2]+o[2],q[3]+1.8),vec3(0,0,-1),4)
+            if d and math.abs(d-1.8)<=q[4] then nearby=nearby+1 end
+          end
+          log('W','mapPreview','failed index '..(index-1)..' distance '..tostring(hit)..' nearby '..nearby..'/4')
+        end
+      end
     end
     status('surface rays '..#cfg.rays..' failures '..misses)
     if misses>0 then shutdown(1) return end

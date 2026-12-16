@@ -4,7 +4,11 @@
 
 Run the [smoke tests](../scripts/smoke.py) and build into a new directory. Compare SHA-256 on repeat builds with the same inputs, dependency versions and environment. Review reported issues, input row indices, boundaries and collision elevations. Probes use the exported triangles in the ZIP. Each hump adds seven sample positions along each of two travel strips. The error tolerance is 14 mm for these probes and 100 mm for ordinary road samples. These are numerical checks, not field measurements.
 
-Inspect connecting roads, steep transitions, landings, spawning, camera clearance, path obstacles, materials and the skyline. The offline checker measures pavement only. Walk routes and inspect other collision surfaces independently. Do not replace a previously working level until the new one has passed the intended checks.
+The builder also checks four positions around the spawn and pairs of wheel positions at intervals of at most one metre on each timed route. These use a 70 mm tolerance and assumed track widths of 1.60 m for cars and 2.10 m for buses. Confirm the actual vehicle envelope separately. The private test configuration stores road samples first, then wheels and humps. Engine failures log the first twelve zero-based indices and the number of nearby hits. These neighboring rays help diagnose the fault. The original failure still stops the test.
+
+Inspect connecting roads, steep transitions, landings, spawning, camera clearance, path obstacles, materials and the skyline. The automatic archive check measures pavement only. Walk routes and inspect other collision surfaces independently. Follow [terrain and crossings](terrain.md) to check stacked levels. Do not replace a previously working level until the new one has passed the intended checks.
+
+When capturing screenshots, wait for the requested frame to finish writing before moving the camera. Check for duplicates, blank frames and old pictures left by a different run. If you repack with new picker images, compare every other archive entry with the tested build and rerun the final ZIP. Record each start, route, distance, speed and damage separately. Retain the archive hash alongside the report and check the installed copy.
 
 For signal or challenge builds, complete the [driving checks](driving.md) separately. The Windows runner installs only the level ZIP. The offline report leaves visual review and game validation pending.
 

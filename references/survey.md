@@ -23,4 +23,8 @@ If a view is unavailable, cross-check alternate authorized evidence. Record gaps
 
 ## Close the review
 
+For each Apple Maps Look Around visit, distinguish the search pin from the actual camera position. Record the panorama coordinates, image date when shown, headings actually inspected, blocked views and the next missing angle. Check both sides and each approach, including the downhill side, foot of stairs and cross streets. If the viewer snaps to another road or repeats an angle, keep the original target open. A match to a generated camera helps find the place again. It cannot close an inspection by itself.
+
+Compare each discrepancy with the most recent dated aerial and municipal layers. Look for replaced buildings, temporary works and service roads visible under trees. Two lines over the same parking aisle can be alternate centerlines. Confirm separate pavement or different levels before adding a second street. Distinguish an unmarked pedestrian connection from a painted crossing. Test signposts, lamps, medians, bushes and shelter footprints against the final paved width and pedestrian route. Check lamp arms against overhead structures separately.
+
 The builder produces a 100 m grid clipped to the boundary. Treat every cell as unreviewed until the underlying sources and sight lines have been checked. Work through the full inventory, quantify overlap, locate conflicts, and compare each revision with the previous version. Keep a list of verified changes and a separate list of unresolved issues. Coverage totals show where to check. They cannot certify that every physical object exists in the model.

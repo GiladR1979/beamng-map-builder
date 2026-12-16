@@ -12,4 +12,4 @@ Follow [the input contract](../references/input.md) and use [the pinned packages
 The new private folder contains a level ZIP, source meshes, reports and a test configuration. Challenge builds add a companion ZIP and installation instructions. The [runner](test.ps1) copies the [test extension](mapPreview.lua) only to an isolated profile. The [encoder](film.py) produces an optional video.
 
 ## Checks
-Run [the offline regression suite](smoke.py). Follow [the runtime guide](../references/verification.md) when an actual launch is authorized.
+Run [the offline regression suite](smoke.py). Use the optional [clearance check](../references/terrain.md) with private exported geometry for multi-level structures. Follow [the runtime guide](../references/verification.md) when an actual launch is authorized.

@@ -20,6 +20,8 @@ uv pip install --python $python -r scripts/requirements.txt
 
 The fictional demo includes a four-approach junction with timed signals, a raised surface, crossing paint, buildings, paths, stairs, play equipment and two timed routes. The geometry tests run without starting BeamNG.drive.
 
+The report counts road, wheel and hump samples separately. Wheel samples cover the spawn and both sides of every timed route. For custom bridges and underpasses, see [terrain and crossings](references/terrain.md) for a separate clearance test. The demo builder creates a single ground surface.
+
 ## Add a driving challenge
 
 Use `--challenge` to generate **Clean Drive** alongside the same standalone level.

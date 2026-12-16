@@ -12,7 +12,8 @@ import numpy as np
 import shapely as s
 from build import main
 from challenge import package
-from checks import routes
+from checks import check_span, routes, wheel_tracks
+from mesh import triangulate
 from signals import approaches
 from survey import Survey, example
 
@@ -45,6 +46,12 @@ class Checks(unittest.TestCase):
         mod = dest / "trial.zip"
         self.assertEqual(result["sha256"], hashlib.sha256(mod.read_bytes()).hexdigest())
         self.assertTrue(result["road_checks"] > 10)
+        config = json.loads((dest / "test.json").read_bytes())
+        self.assertGreaterEqual(result["wheel_checks"], 4)
+        self.assertEqual(
+            len(config["rays"]),
+            sum(result[k] for k in ("road_checks", "wheel_checks", "hump_checks")),
+        )
         return dest, result
 
     def test_replay_and_minimization(self):
@@ -224,6 +231,40 @@ class Checks(unittest.TestCase):
             p.update(busLine=line, dwellAt=stops)
             with self.assertRaises(ValueError):
                 routes(Survey(self.save(), True), pavement)
+
+    def test_grid_seams(self):
+        block = s.box(-5, -4, 9, 7).difference(s.box(1, 2, 2, 3))
+        faces = triangulate(block, 1.85, phase=(0.381966, 0.707107))
+        triangles = s.polygons(faces)
+        self.assertAlmostEqual(s.area(triangles).sum(), block.area)
+        self.assertLess(block.symmetric_difference(s.union_all(triangles)).area, 1e-8)
+        self.assertFalse(np.any(np.isclose(faces, 0)))
+
+    def test_layers(self):
+        deck = np.array([[[0.0, 0.0, 1.0], [6.0, 0.0, 1.6], [0.0, 6.0, 1.0]]])
+        soffit = deck[:, ::-1] + [0, 0, 5]
+        q = [[1, 1, 1.1], [2, 1, 1.2]]
+        self.assertAlmostEqual(check_span(deck, soffit, q, 4.6), 5.0)
+        with self.assertRaisesRegex(ValueError, "headroom at sample 0"):
+            check_span(deck, np.vstack([soffit, soffit - [0, 0, 1]]), q, 4.6)
+        with self.assertRaisesRegex(ValueError, "overhead at sample 1"):
+            check_span(deck, soffit - [3.5, 0, 0], q, 4.6)
+        with self.assertRaisesRegex(ValueError, "support"):
+            check_span(deck[:, ::-1], soffit, q, 4.6)
+        with self.assertRaisesRegex(ValueError, "support"):
+            check_span(deck + [0, 0, 0.3], soffit, q, 4.6)
+        with self.assertRaises(ValueError):
+            check_span(deck, soffit, q, float("nan"))
+
+    def test_wheels(self):
+        site = Survey(self.save(), True)
+        tracks = np.array(wheel_tracks(site, np.zeros(2), np.array([1.0, 0.0])))
+        self.assertGreater(len(tracks), 400)
+        self.assertEqual(len(tracks) % 2, 0)
+        np.testing.assert_allclose(
+            np.linalg.norm(tracks[::2, :2] - tracks[1::2, :2], axis=1), 1.6
+        )
+        np.testing.assert_allclose(tracks[:, 2], site.surface(tracks[:, :2]))
 
     def test_challenge_starts(self):
         level = self.root / "trial.zip"

@@ -20,14 +20,19 @@ def setup(folder, key):
     prefix = key + "_"
 
 
-def triangulate(poly, step=None):
+def triangulate(poly, step=None, phase=(0.0, 0.0)):
     if step:
-        a, b, c, d = poly.bounds
+        # A grid through the origin can put an entire straight wheel path
+        # on cell seams. Offset the grid without moving the road or tests.
+        dx, dy = np.asarray(phase) * step
+        a, b, c, d = np.asarray(poly.bounds) - [dx, dy, dx, dy]
         y, x = np.mgrid[
             int(b // step) : int(d // step) + 1, int(a // step) : int(c // step) + 1
         ]
-        x, y = x.ravel() * step, y.ravel() * step
-        cells = s.box(x, y, x + step, y + step)
+        x, y = x.ravel(), y.ravel()
+        cells = s.box(
+            x * step + dx, y * step + dy, (x + 1) * step + dx, (y + 1) * step + dy
+        )
         s.prepare(poly)
         chunks = s.intersection(cells[s.intersects(poly, cells)], poly)
     else:

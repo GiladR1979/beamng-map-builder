@@ -142,7 +142,7 @@ def roadwork(site, roads, pavement):
         raise ValueError("No clear spawn. Include a longer or wider road.")
     _, start, axis = max(spawns, key=lambda r: r[0])
     road = Mesh("road")
-    faces = triangulate(pavement, 1.85)
+    faces = triangulate(pavement, 1.85, phase=(0.381966, 0.707107))
     for c, u, w, h, length in site.humps:
         close = (
             np.linalg.norm(faces.mean(axis=1) - c, axis=1) < np.hypot(w, length) / 2 + 3
