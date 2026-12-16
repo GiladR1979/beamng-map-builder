@@ -110,6 +110,54 @@ def check_approach(faces, lane, bank_limit, grade_limit, *, track=1.6, step=0.10
     }
 
 
+def check_parking(faces, envelopes, tyres, keep_clear, *, margin=0.2, tolerance=0.05):
+    """Return maximum absolute tyre height error after static access checks."""
+    bodies = np.asarray(envelopes, dtype=object)
+    blocked = np.asarray(keep_clear, dtype=object)
+    wheels = np.asarray(tyres, dtype=float)
+    if not np.isfinite([margin, tolerance]).all() or min(margin, tolerance) < 0:
+        raise ValueError("Use finite nonnegative clearances")
+    if (
+        bodies.ndim != 1
+        or not len(bodies)
+        or blocked.ndim != 1
+        or wheels.shape != (len(bodies), 4, 3)
+        or not np.isfinite(wheels).all()
+    ):
+        raise ValueError(
+            "Supply one outline and four finite XYZ contact points per vehicle"
+        )
+    features = np.concatenate([bodies, blocked])
+    if (
+        (s.get_type_id(bodies) != 3).any()
+        or not s.is_valid(features).all()
+        or s.is_empty(features).any()
+        or s.has_z(features).any()
+        or not np.isfinite(s.get_coordinates(features)).all()
+    ):
+        raise ValueError("Use valid nonempty XY outlines and exclusion features")
+    xy = wheels[:, :, :2]
+    if not s.covers(bodies[:, None], s.points(xy)).all():
+        raise ValueError("Tyre outside its vehicle envelope")
+    if any(len(np.unique(q, axis=0)) != 4 for q in xy):
+        raise ValueError("Use four distinct tyre contacts")
+    for objects, reason in ((bodies, "vehicle"), (blocked, "obstacle")):
+        a, b = s.STRtree(objects).query(bodies, predicate="dwithin", distance=margin)
+        if objects is bodies:
+            use = a != b
+            a, b = a[use], b[use]
+        if len(a):
+            raise ValueError(f"Vehicle {a[0]} too close to {reason} {b[0]}")
+    which, z = intersections(faces, xy.reshape(-1, 2))
+    heights = np.full(4 * len(bodies), -np.inf)
+    np.maximum.at(heights, which, z)
+    error = abs(heights - wheels[:, :, 2].reshape(-1))
+    if (error > tolerance).any():
+        i = int(np.argmax(error))
+        raise ValueError(f"Check support for vehicle {i // 4}, tyre {i % 4}")
+    return float(error.max())
+
+
 def wheel_tracks(site, start, axis):
     """Sample a representative axle pair at spawn and along every lane route."""
     along = np.array([-1.35, 1.35])[:, None]

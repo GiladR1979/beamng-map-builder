@@ -19,6 +19,47 @@ from survey import Survey, example
 
 
 class Checks(unittest.TestCase):
+    def test_parking(self):
+        from checks import check_parking
+
+        lot = np.array(
+            [
+                [[0, 0, 0], [12, 0, 1.2], [0, 12, 0]],
+                [[12, 0, 1.2], [12, 12, 1.2], [0, 12, 0]],
+            ]
+        )
+        cars = [s.box(1, 1, 5, 3), s.box(1, 4, 5, 6)]
+        wheels = np.array(
+            [
+                [[x, y + i, x * 0.1] for x in (1.6, 4.3) for y in (1.3, 2.7)]
+                for i in (0, 3)
+            ]
+        )
+        clear = [s.box(6, 0, 9, 8), s.Point(3, 0)]
+        self.assertAlmostEqual(check_parking(lot, cars, wheels, clear, margin=0.4), 0)
+        for obstruction in (s.Point(2, 2), s.LineString([(5.2, 2), (5.2, 3)])):
+            with self.assertRaisesRegex(ValueError, "obstacle"):
+                check_parking(lot, cars, wheels, [obstruction], margin=0.3)
+        with self.assertRaisesRegex(ValueError, "vehicle"):
+            check_parking(lot, cars, wheels, [], margin=1.1)
+        with self.assertRaisesRegex(ValueError, "support"):
+            check_parking(lot, cars, wheels + [0, 0, 0.4], clear)
+        with self.assertRaisesRegex(ValueError, "support"):
+            check_parking(lot + np.array([20, 0, 0]), cars, wheels, clear)
+        with self.assertRaisesRegex(ValueError, "outside"):
+            check_parking(lot, cars, wheels[::-1], clear)
+        for bad in (
+            wheels[:1],
+            wheels[:, :3],
+            wheels * np.nan,
+            np.repeat(wheels[:, :1], 4, axis=1),
+        ):
+            with self.assertRaises(ValueError):
+                check_parking(lot, cars, bad, clear)
+        for bad in (float("nan"), -1):
+            with self.assertRaises(ValueError):
+                check_parking(lot, cars, wheels, clear, margin=bad)
+
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)

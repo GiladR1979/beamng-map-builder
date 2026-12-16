@@ -30,3 +30,13 @@ Compare each discrepancy with the most recent dated aerial and municipal layers.
 A displayed coordinate can identify an address or a building entrance. Label it as a returned location until the camera can be placed on the road by matching visible junctions and landmarks. Record the heading after the image finishes rotating. Exclude blank frames and intermediate bearings from the reviewed angle count.
 
 The builder produces a 100 m grid clipped to the boundary. Treat every cell as unreviewed until the underlying sources and sight lines have been checked. Work through the full inventory, quantify overlap, locate conflicts, and compare each revision with the previous version. Keep a list of verified changes and a separate list of unresolved issues. Coverage totals show where to check. They cannot certify that every physical object exists in the model.
+
+## Off-street parking
+
+Check the lot's use before placing vehicles. Aerial highlights can be bus roofs, trailers, roof vents, loading bays or reflections. Compare with access tags and the street view. Review structures with rooftop parking separately. Keep the raw imagery outside the package.
+
+Deduplicate overlapping surveys before counting neighboring vehicles. Measure the short repeating distance between cars locally. A rectangular parcel may contain diagonal bays or several different row directions. Compare the result against the aisle and any visible striping. Reject isolated matches again after removing overlaps. Mark inferred occupancy and vehicle types as estimates.
+
+Keep the full parked vehicle envelope clear of traffic, rail tracks, footways, entrances, kerbs, trees and street furniture. Reserve room for vehicles to turn. Verify all four tyre heights on the final collision mesh. Also check the visible surface under the wheels. A supported car may still appear to be parked on grass. Preserve unpaved areas and suppress default stall lines where they conflict with measured rows.
+
+For custom parked props, run `check_parking(faces, envelopes, tyres, keep_clear, margin=0.2, tolerance=0.05)` from [checks.py](../scripts/checks.py). Work in local metres. Provide upward collision triangles from a single road level, one Shapely XY footprint polygon per car, four matching XYZ tyre contact points per car and a list of XY obstacles. Include the full traffic lanes, walking routes, entry and turning envelopes in the obstacle list. Exclude the parked vehicles from the collision triangles. The function rejects separations at or below the margin, missing support and height errors greater than the tolerance. It returns the largest absolute height error. Review overhead clearance and visible surface finishes separately. This optional check runs only when called.
