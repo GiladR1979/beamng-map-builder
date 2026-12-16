@@ -42,3 +42,13 @@ For before-and-after comparisons, drive the same lane in both builds. Match posi
 ## Handoff
 
 Record checksums and acceptance results in the private project. Keep earlier working copies. Back up the final ZIP only when requested and confirm the remote size and hash. Keep a rebuild kit separate from the playable mod. Publish only an expressly authorized set of reviewed files. A ZIP, screenshot or route can disclose a place without containing text.
+
+## First-load texture check
+
+Test one launch without depending on the developer's texture cache. A successful conversion message can appear while the visible surface still carries a temporary import label. Compare a close street view with a distant view at the first launch and again after a reload. Include signboards and hills. Search the game log for texture conversion and missing resources.
+
+For custom textures, follow the [BeamNG Texture Cooker instructions](https://documentation.beamng.com/modding/materials/texture_cooker/). Keep each original in the private workspace. Give changed artwork a unique filename based on its contents. Use the appropriate color, normal or data suffix. Convert in the isolated test profile. Compare the decoded result with the source, including dimensions, color space, mip levels and legibility. Equal dimensions alone will not detect a cached sign atlas showing old text.
+
+For distribution include the matching converted DDS files. Keep the full virtual PNG texture references in the material definitions. Make the final texture paths distinct from the names used during conversion so the test profile cannot supply the same cache entries by mistake. Check every local texture reference against the actual archive. Keep the conversion build out of the public folder.
+
+For a two-dimensional DX10 BC7 texture, run `check_bc7(dds_bytes, (width, height), "color")` from `scripts/checks.py` against the packed file. Use `"data"` for a linear BC7 data texture. Read dimensions from the original. The function returns the verified mip count and checks the format and exact payload length. It does not decode pixels or validate other encodings. Inspect the decoded result and the in-game view separately.

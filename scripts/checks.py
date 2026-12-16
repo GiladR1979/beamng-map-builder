@@ -3,6 +3,7 @@
 import csv
 import json
 import re
+import struct
 from itertools import pairwise
 from zipfile import ZipFile
 
@@ -26,6 +27,67 @@ def intersections(tri, xy, upward=True):
     delta = tri[t, 0, :2] - xy[p]
     z = tri[t, 0, 2] + np.sum(delta * normal[t, :2], axis=1) / normal[t, 2]
     return p, z
+
+
+def check_bc7(data, size, usage):
+    """Validate one 2D DX10 BC7 DDS with its complete mip chain. Return level count."""
+    if len(data) < 148 or data[:4] != b"DDS " or data[84:88] != b"DX10":
+        raise ValueError("Expected a DX10 DDS header")
+    fields = struct.unpack_from("<37I", data)
+    w, h, n = fields[4], fields[3], fields[7]
+    if (
+        fields[1] != 124
+        or fields[19] != 32
+        or fields[33] != 3
+        or fields[34] & 4
+        or fields[35] != 1
+        or fields[6] > 1
+    ):
+        raise ValueError("Expected one 2D texture")
+    if not w or not h or (w, h) != tuple(size) or n != max(w, h).bit_length():
+        raise ValueError("Wrong size or mip count")
+    if fields[32] != {"color": 99, "data": 98}.get(usage):
+        raise ValueError("Use BC7 sRGB for color or BC7 UNORM for data")
+    payload = sum(
+        16 * ((max(1, w >> i) + 3) // 4) * ((max(1, h >> i) + 3) // 4) for i in range(n)
+    )
+    if len(data) != 148 + payload:
+        raise ValueError("Incomplete mip chain or trailing bytes")
+    return n
+
+
+def covered_samples(sections, *, step=0.14, across=0.25):
+    """Sample paired left and right XYZ points in road order, including both ends."""
+    endpoints = np.asarray(sections, dtype=float)
+    if (
+        endpoints.ndim != 3
+        or endpoints.shape[1:] != (2, 3)
+        or len(endpoints) < 2
+        or not np.isfinite(endpoints).all()
+        or not np.isfinite([step, across]).all()
+        or min(step, across) <= 0
+    ):
+        raise ValueError("Use finite pairs of XYZ points and positive grid steps")
+    xy = endpoints[:, :, :2]
+    edge = xy[:, 1] - xy[:, 0]
+    run = np.diff(xy, axis=0)
+    # Four signed corner areas reject crossed, folded or reversed sections.
+    for width in (edge[:-1], edge[1:]):
+        for side in (run[:, 0], run[:, 1]):
+            if np.any(width[:, 0] * side[:, 1] - width[:, 1] * side[:, 0] <= 1.0e-9):
+                raise ValueError(
+                    "Supply consistent left and right edges in travel order"
+                )
+    rows = [endpoints[:1]]
+    for i, dist in enumerate(np.linalg.norm(run, axis=-1).max(axis=1)):
+        rows.append(
+            np.linspace(endpoints[i], endpoints[i + 1], 1 + int(np.ceil(dist / step)))[
+                1:
+            ]
+        )
+    sections = np.concatenate(rows)
+    count = int(np.ceil(np.linalg.norm(edge, axis=1).max() / across))
+    return np.linspace(sections[:, 0], sections[:, 1], count + 1, axis=1).reshape(-1, 3)
 
 
 def check_span(lower, overhead, samples, required, tolerance=0.10):

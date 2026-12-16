@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import struct
 import tempfile
 import unittest
 from argparse import Namespace
@@ -19,6 +20,72 @@ from survey import Survey, example
 
 
 class Checks(unittest.TestCase):
+    def test_cooked_color_and_data(self):
+        from checks import check_bc7
+
+        def dds(kind):
+            header = bytearray(148)
+            header[:4] = b"DDS "
+            header[84:88] = b"DX10"
+            for k, v in [
+                (1, 124),
+                (3, 4),
+                (4, 8),
+                (7, 4),
+                (19, 32),
+                (32, kind),
+                (33, 3),
+                (35, 1),
+            ]:
+                struct.pack_into("<I", header, 4 * k, v)
+            return bytes(header) + bytes(80)
+
+        src = dds(99)
+        self.assertEqual(check_bc7(src, (8, 4), "color"), 4)
+        self.assertEqual(check_bc7(dds(98), (8, 4), "data"), 4)
+        for blob in (
+            src[:-1],
+            src + b"a",
+            src[:91],
+            b"bad!" + src[4:],
+            dds(98),
+            src[:28] + bytes(4) + src[32:],
+        ):
+            with self.assertRaises(ValueError):
+                check_bc7(blob, (8, 4), "color")
+        for wh, usage in [((8, 8), "color"), ((4, 8), "color"), ((8, 4), "normal")]:
+            with self.assertRaises(ValueError):
+                check_bc7(src, wh, usage)
+
+    def test_covered_width(self):
+        from checks import covered_samples
+
+        ends = np.array([[[0, 2, 0], [0, -2, 0]], [[3, 2, 0.3], [3, -2, 0.3]]])
+        grid = covered_samples(ends, step=0.1, across=0.25)
+        self.assertEqual(grid.shape, (31 * 17, 3))
+        np.testing.assert_allclose(grid[:, 2], grid[:, 0] * 0.1)
+        for p in ends.reshape(-1, 3):
+            self.assertTrue(np.any(np.all(np.isclose(grid, p), axis=1)))
+        faces = ends.reshape(-1, 3)[[[0, 1, 2], [1, 3, 2]]]
+        roof = faces + [0, 0, 5.0]
+        self.assertAlmostEqual(check_span(faces, roof, grid, 4.5), 5.0)
+        # A narrow lip midway between two coarse stations, near one shoulder.
+        patch = np.array([[[1.44, 1.69, 3.7], [1.50, 1.85, 3.7], [1.56, 1.69, 3.7]]])
+        low = np.vstack([roof, patch])
+        self.assertAlmostEqual(check_span(faces, low, ends.reshape(-1, 3), 4.5), 5.0)
+        with self.assertRaisesRegex(ValueError, "headroom"):
+            check_span(faces, low, grid, 4.5)
+        for invalid in (
+            ends[:1],
+            np.zeros_like(ends),
+            ends * [np.nan, 1, 1],
+            np.array([ends[0], ends[1, ::-1]]),
+        ):
+            with self.assertRaises(ValueError):
+                covered_samples(invalid)
+        with self.assertRaises(ValueError):
+            covered_samples(ends, step=0)
+
     def test_parking(self):
         from checks import check_parking
 
