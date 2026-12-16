@@ -20,6 +20,42 @@ from survey import Survey, example
 
 
 class Checks(unittest.TestCase):
+    def test_resolve_footprints(self):
+        from checks import resolve_footprints
+
+        a, b = s.box(3, 1, 6, 5), s.box(10, 2, 15, 4)
+        extra = s.box(-7, 0, -6, 1)
+        self.assertEqual(resolve_footprints([extra, b, a], [a, b]), [2, 1])
+        self.assertEqual(resolve_footprints([s.box(3.001, 1, 6, 5)], [a]), [0])
+        for current, reviewed in [
+            ([a], [b]),
+            ([a, a], [a]),
+            ([a], [a, a]),
+            ([a], [s.box(4, 2, 5, 4)]),
+            ([s.box(4, 2, 5, 4)], [a]),
+            ([s.box(4, 1, 7, 5)], [a]),
+            ([s.Point(2, 3)], [a]),
+            ([], [a]),
+            ([a], []),
+        ]:
+            with self.assertRaises(ValueError):
+                resolve_footprints(current, reviewed)
+
+    def test_fixed_routes(self):
+        from checks import check_fixed_routes
+
+        a = np.array([[0, 0], [2, 0], [3, 2]], float)
+        b = np.array([[0, 0], [0, -2]], float)
+        self.assertEqual(check_fixed_routes([a, b], [a, b + 0.0001]), 2)
+        drift = b.copy()
+        drift[0, 0] = 0.45
+        for bad in [drift, b[::-1], b[:1], b * np.nan]:
+            with self.assertRaises(ValueError):
+                check_fixed_routes([a, b], [a, bad])
+        for short in [[], [a]]:
+            with self.assertRaises(ValueError):
+                check_fixed_routes([a, b], short)
+
     def test_overhang(self):
         from checks import check_overhang
 

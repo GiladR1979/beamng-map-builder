@@ -61,6 +61,72 @@ def site_surfaces(layers, points, footprints):
     ]
 
 
+def resolve_footprints(current, reviewed, *, min_overlap=0.995):
+    """Relink reviewed footprints by mutual area overlap after a rebuild."""
+    if (
+        not isinstance(min_overlap, (float, int, np.number))
+        or not np.isfinite(min_overlap)
+        or not 0.5 < min_overlap <= 1
+    ):
+        raise ValueError("Minimum overlap must exceed one half and be at most one")
+    old = list(reviewed)
+    new = list(current)
+    for group in (old, new):
+        if not group or any(
+            getattr(g, "geom_type", None) not in ("Polygon", "MultiPolygon")
+            or g.is_empty
+            or not g.is_valid
+            or not np.isfinite(g.area)
+            or g.area <= 0
+            for g in group
+        ):
+            raise ValueError("Supply nonempty valid polygon footprints")
+    tree = s.STRtree(new)
+    indices = []
+    assigned = set()
+    for i, ref in enumerate(old):
+        iq = tree.query(ref, predicate="intersects")
+        candidates = tree.geometries[iq]
+        shared = s.area(s.intersection(ref, candidates))
+        # Require the same fraction in both directions. Containment of a
+        # smaller replacement alone cannot preserve the reviewed opening.
+        matches = iq[
+            shared / np.maximum(ref.area, s.area(candidates)) >= min_overlap - 1.0e-12
+        ]
+        if len(matches) != 1 or int(matches[0]) in assigned:
+            raise ValueError(f"Recheck missing or ambiguous footprint at offset {i}")
+        indices.append(int(matches[0]))
+        assigned.add(indices[-1])
+    return indices
+
+
+def check_fixed_routes(original, revised, *, tolerance=0.001):
+    """Preserve all vertices of directed approaches, including shared ends."""
+    left0 = list(original)
+    right0 = list(revised)
+    if (
+        not left0
+        or len(left0) != len(right0)
+        or not np.isfinite(tolerance)
+        or tolerance < 0
+    ):
+        raise ValueError("Supply paired approaches and a nonnegative tolerance")
+    for j, (p, q) in enumerate(zip(left0, right0, strict=True)):
+        p = np.asarray(p, dtype=float)
+        q = np.asarray(q, dtype=float)
+        if (
+            p.ndim != 2
+            or len(p) < 2
+            or p.shape[1] not in (2, 3)
+            or p.shape != q.shape
+            or not np.isfinite(p).all()
+            or not np.isfinite(q).all()
+            or (np.linalg.norm(p - q, axis=1) > tolerance).any()
+        ):
+            raise ValueError(f"Recheck fixed approach {j} and its shared vertices")
+    return len(left0)
+
+
 def check_edge_links(
     edges, road_ids, rows, expected_roads, expected_edges, *, tolerance=0.01
 ):
