@@ -474,7 +474,17 @@ def check_join(first, second, samples, max_spread, tolerance=0.10):
     return float(spread.max())
 
 
-def check_approach(faces, lane, bank_limit, grade_limit, *, track=1.6, step=0.10):
+def check_approach(
+    faces,
+    lane,
+    bank_limit,
+    grade_limit,
+    *,
+    track=1.6,
+    step=0.10,
+    width=None,
+    spacing=0.15,
+):
     """Measure bank and longitudinal wheel slopes on a single exported road level."""
     limits = np.asarray([track, step, bank_limit, grade_limit], dtype=float)
     if not np.isfinite(limits).all() or min(limits) <= 0:
@@ -499,18 +509,40 @@ def check_approach(faces, lane, bank_limit, grade_limit, *, track=1.6, step=0.10
     if (length < 1e-6).any():
         raise ValueError("Check for a folded approach")
     across = np.column_stack([-u[:, 1], u[:, 0]]) / length[:, None]
-    xy = (
-        at(d)[:, None, :]
-        + across[:, None, :] * np.array([-track / 2, 0, track / 2])[:, None]
-    )
+    offsets = np.array([-track / 2, 0, track / 2])
+    if width is not None:
+        if not np.isfinite([width, spacing]).all() or width < track or spacing <= 0:
+            raise ValueError(
+                "Use a finite width at least as wide as the track and positive spacing"
+            )
+        # Include both wheel tracks exactly, even on an unevenly divided grid.
+        half, tyre = width * 0.5, track * 0.5
+        side = np.r_[
+            np.linspace(0, tyre, 1 + int(np.ceil(tyre / spacing))),
+            np.linspace(tyre, half, 1 + int(np.ceil((half - tyre) / spacing)))[1:],
+        ]
+        offsets = np.r_[-side[:0:-1], side]
+    xy = at(d)[:, None, :] + across[:, None, :] * offsets[:, None]
     ids, hits = intersections(faces, xy.reshape(-1, 2))
-    z = np.full((count, 3), -np.inf)
+    z = np.full((count, len(offsets)), -np.inf)
     np.maximum.at(z.ravel(), ids, hits)
     missing = np.flatnonzero(~np.isfinite(z).all(axis=1))
     if len(missing):
         raise ValueError(f"Missing support at {d[missing[0]]:.2f} m")
-    bank = abs(z[:, 0] - z[:, 2]) / track
-    grade = abs(np.diff(z, axis=0)) / np.diff(d)[:, None]
+    if width is None:
+        bank = abs(z[:, 0] - z[:, 2]) / track
+        distance = np.diff(d)[:, None]
+    else:
+        bank = (abs(np.diff(z, axis=1)) / np.diff(offsets)).max(axis=1)
+        # On the inside of a bend, station spacing can be much smaller.
+        delta = np.diff(xy, axis=0)
+        distance = np.linalg.norm(delta, axis=2)
+        for vec in (u[:-1], u[1:]):
+            if np.any((delta * vec[:, None]).sum(axis=2) <= 1.0e-10):
+                raise ValueError(
+                    "Folded approach grid. Split the bend into narrower lanes"
+                )
+    grade = abs(np.diff(z, axis=0)) / distance
     if bank.max() > bank_limit + 1e-9:
         raise ValueError(f"Check bank at {d[bank.argmax()]:.2f} m ({bank.max():.1%})")
     if grade.max() > grade_limit + 1e-9:

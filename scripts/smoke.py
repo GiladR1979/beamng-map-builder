@@ -742,6 +742,39 @@ class Checks(unittest.TestCase):
         self.assertLess(block.symmetric_difference(s.union_all(triangles)).area, 1e-8)
         self.assertFalse(np.any(np.isclose(faces, 0)))
 
+    @staticmethod
+    def strip(x0=-1, x1=12, y0=-4, y1=4, h=0):
+        p = np.array([[x0, y0, h], [x1, y0, h], [x1, y1, h], [x0, y1, h]], float)
+        return p[[[0, 1, 2], [0, 2, 3]]]
+
+    def test_raised_edge(self):
+        lane = s.LineString(((0, 0), (10, 0)))
+        faces = np.vstack([self.strip(), self.strip(1, 2, 2.92, 3.42, 0.32)])
+        self.assertEqual(check_approach(faces, lane, 0.12, 0.25)["max_grade"], 0)
+        with self.assertRaisesRegex(ValueError, "Check bank"):
+            check_approach(faces, lane, 0.12, 0.25, width=7)
+        with self.assertRaisesRegex(ValueError, "Check grade"):
+            check_approach(faces, lane, 10, 0.25, width=7)
+        with self.assertRaisesRegex(ValueError, "Missing support"):
+            check_approach(self.strip(), lane, 0.12, 0.25, width=8.2)
+
+    def test_full_width_slopes(self):
+        lane = s.LineString(((0, 0), (10, 0)))
+        faces = self.strip()
+        faces[:, :, 2] = faces[:, :, 0] * 0.12 + faces[:, :, 1] * 0.04
+        for width in (1.6, 6.37, 8):
+            a = check_approach(faces, lane, 0.05, 0.13, width=width)
+            self.assertAlmostEqual(a["max_grade"], 0.12)
+            self.assertAlmostEqual(a["max_bank"], 0.04)
+        for w, sp in ((1.5, 0.2), (4, 0), (np.inf, 0.1), (6, np.nan)):
+            with self.assertRaises(ValueError):
+                check_approach(faces, lane, 0.05, 0.13, width=w, spacing=sp)
+
+    def test_folded_strip(self):
+        lane = s.LineString(((0, 0), (5, 0), (5, 4)))
+        with self.assertRaisesRegex(ValueError, "Folded approach grid"):
+            check_approach(self.strip(-5, 10, -5, 8), lane, 0.10, 0.20, width=5)
+
     def test_portal(self):
         lane = s.LineString([(0, 0), (5, 0)])
         faces = np.array([[[-1, -3, 0], [12, -3, 0], [-1, 7, 0]]], dtype=float)
