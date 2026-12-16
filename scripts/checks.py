@@ -29,6 +29,38 @@ def intersections(tri, xy, upward=True):
     return p, z
 
 
+def site_surfaces(layers, points, footprints):
+    """Return all supporting material heights and covering building IDs per XY."""
+    xy = np.asarray(points, dtype=float)
+    if xy.ndim != 2 or xy.shape[1] != 2 or not len(xy) or not np.isfinite(xy).all():
+        raise ValueError("Supply finite XY survey positions")
+    if not layers:
+        raise ValueError("Provide at least one group of surface triangles")
+    surfaces = [set() for _ in xy]
+    covers = [[] for _ in xy]
+    for label, triangles in layers.items():
+        indices, z = intersections(triangles, xy)
+        for i, h in zip(indices, z, strict=True):
+            surfaces[i].add((label, round(float(h), 5)))
+    if footprints:
+        keys = list(footprints)
+        shapes = [footprints[k] for k in keys]
+        if any(
+            g.geom_type not in ("Polygon", "MultiPolygon")
+            or g.is_empty
+            or not g.is_valid
+            for g in shapes
+        ):
+            raise ValueError("Use valid building footprints")
+        source, target = s.STRtree(shapes).query(s.points(xy), predicate="covered_by")
+        for i, j in zip(source, target, strict=True):
+            covers[i].append(keys[j])
+    return [
+        (sorted(hits, key=lambda t: (t[1], str(t[0]))), sorted(ids, key=str))
+        for hits, ids in zip(surfaces, covers, strict=True)
+    ]
+
+
 def check_drape(ground, faces, minimum, maximum):
     """Check corners and centres of upward paving against one ground layer."""
     tri = np.asarray(faces, dtype=float)

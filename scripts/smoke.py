@@ -20,6 +20,29 @@ from survey import Survey, example
 
 
 class Checks(unittest.TestCase):
+    def test_site_surfaces(self):
+        from checks import site_surfaces
+
+        base = np.array([[[0, 0, 1], [8, 0, 1], [0, 8, 1]]])
+        groups = {
+            "asphalt": np.vstack([base, base]),
+            "concrete": base + [0, 0, 5],
+            "soffit": base[:, ::-1] + [0, 0, 4],
+        }
+        pts = [[1, 1], [2, 2], [3, 3], [4, 8]]
+        shell = {"shed": s.box(0, 0, 2, 2)}
+        rows = site_surfaces(groups, pts, shell)
+        self.assertEqual(rows[0], ([("asphalt", 1), ("concrete", 6)], ["shed"]))
+        self.assertEqual(rows[1], rows[0])
+        self.assertEqual(rows[2], (rows[0][0], []))
+        self.assertEqual(rows[3], ([], []))
+        self.assertEqual(site_surfaces(groups, pts, {})[0][1], [])
+        for values in [[], [[np.nan, 1]], [[0, 0, 0]]]:
+            with self.assertRaises(ValueError):
+                site_surfaces(groups, values, shell)
+        with self.assertRaisesRegex(ValueError, "footprints"):
+            site_surfaces(groups, pts, {"bad": s.Point(0, 0)})
+
     def test_drape(self):
         from checks import check_drape
 

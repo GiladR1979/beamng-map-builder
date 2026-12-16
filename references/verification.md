@@ -64,3 +64,11 @@ The offline builder constructs one rectangle per tread with the exported length,
 ## Arched bridges
 
 Separate the full approach length from the length of the openings. Use current road and path levels to fit the arches, especially if a valley was filled or a lower road was added. Verify a curved soffit under each span with a row of samples on both sides of the crown. Measure the minimum clearance over each lower roadway and footway at full width. A road surface probe from above can stop on the deck. A ray from below can hit the arch even though the upper carriageway is clear. Check the parapets and posts against the upper road only at relevant heights. Drive on top and beneath the bridge in every permitted direction and inspect both elevations from outside.
+
+## Classifying apparent junction gaps
+
+Before adding a connecting road, check the [junction references](survey.md#junction-references-and-industrial-footprints) against the final collision mesh. The builder can have a paved area in a place without a road centreline. Ground may continue below a building. A ray reaching asphalt through an open floor does not prove public access.
+
+Call `checks.site_surfaces(layers, points, footprints)` with a dictionary of material or deck names to XYZ triangles, a list of XY marker positions and a dictionary of building identifiers to Shapely polygons or multipolygons. Use a shared coordinate system in metres. The result has one pair per marker. The first list contains all distinct upward hits as (label, elevation) pairs in ascending height order. The second lists the buildings covering the point, including boundary touches. An empty list of hits indicates a gap in the supplied faces.
+
+Compare both lists to the actual traffic level, headroom and entry permissions. Keep signal phases, route connectivity and wheel support as separate checks. Check the view from both ends of a parking aisle before deciding whether a turn is allowed. An open exit may have a no-entry sign facing the road.
