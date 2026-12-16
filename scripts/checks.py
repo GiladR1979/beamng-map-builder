@@ -98,6 +98,58 @@ def check_edge_links(
     return len(refs)
 
 
+def check_overhang(ground, underside, minimum):
+    """Measure vertical separation everywhere two exported triangle planes meet."""
+    if not np.isscalar(minimum) or not np.isfinite(minimum) or minimum < 0:
+        raise ValueError("Use a nonnegative clearance in metres")
+
+    def surfaces(tris):
+        a = np.asarray(tris, dtype=float)
+        if (
+            a.ndim != 3
+            or a.shape[1:] != (3, 3)
+            or not len(a)
+            or not np.isfinite(a).all()
+        ):
+            raise ValueError("Expected nonempty finite XYZ triangles")
+        n = np.cross(a[:, 1] - a[:, 0], a[:, 2] - a[:, 0])
+        if (np.abs(n[:, 2]) < 1e-10).any():
+            raise ValueError("Exclude vertical and degenerate faces")
+
+        def at(i, p):
+            return a[i, 0, 2] + ((a[i, 0, :2] - p) * n[i, :2]).sum(axis=1) / n[i, 2]
+
+        return s.polygons(a[:, :, :2]), at
+
+    floor, below = surfaces(ground)
+    soffit, above = surfaces(underside)
+    i, j = s.STRtree(floor).query(soffit, predicate="intersects")
+    order = np.argsort(i, kind="stable")
+    i, j = i[order], j[order]
+    seen = np.bincount(i, minlength=len(soffit))
+    if not seen.all():
+        raise ValueError(f"Missing ground under triangle {np.argmin(seen)}")
+    # An area sum can mask a hole when two ground layers overlap.
+    for ix, group in enumerate(np.split(j, seen.cumsum()[:-1])):
+        uncovered = soffit[ix].difference(s.union_all(floor[group]))
+        if uncovered.area > 1e-9:
+            raise ValueError(f"Missing ground under triangle {ix}")
+    # The height difference is linear on each overlap. Its minimum is at
+    # a vertex, including new vertices created by crossing triangle edges.
+    xy, index = s.get_coordinates(
+        s.intersection(soffit[i], floor[j]), return_index=True
+    )
+    gap = above(i[index], xy) - below(j[index], xy)
+    if not len(gap) or not np.isfinite(gap).all():
+        raise ValueError("Invalid surface overlap")
+    k = np.argmin(gap)
+    if gap[k] < minimum - 1e-8:
+        raise ValueError(
+            f"Underside triangle {i[index[k]]} has only {gap[k]:.4f} m clearance"
+        )
+    return float(gap[k])
+
+
 def check_drape(ground, faces, minimum, maximum):
     """Check corners and centres of upward paving against one ground layer."""
     tri = np.asarray(faces, dtype=float)

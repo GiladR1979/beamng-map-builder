@@ -16,6 +16,8 @@ Keep the reusable skill independent of the location. Work in a private folder ou
 
 ## Generate and inspect
 
+For street-facing details, check [balcony undersides and canopies](references/verification.md#balcony-undersides-and-canopies) against the exported ground and entrances before packing.
+
 Follow [the build instructions](README.md). Run [the builder](scripts/build.py) from the skill root. Prefer full rebuilds in fresh output directories. Choose a unique neutral level key and the correct traffic side. Keep the original inputs and previous working ZIP until the revision is checked.
 
 1. Confirm the coordinate system, scale, vertical datum and elevation samples before adding props. Split larger source areas into sections. Read [terrain and crossings](references/terrain.md) for slopes, stacked roads, rail, retaining walls and mesh repairs. The generator models a single ground surface. Model grade separation separately. Check the final approach at short intervals across both wheel tracks, including the first turn beyond a portal. Check [clearance across the full tunnel](references/terrain.md#check-the-full-tunnel-width) between crossing points. At a [lane merge](references/terrain.md#joining-two-lanes-underground), check every collision layer and any walls crossing the roadway. Reconcile narrow multilane sections with the measured pavement. Check [steps and landings](references/verification.md#steps-and-landings) from both ends.

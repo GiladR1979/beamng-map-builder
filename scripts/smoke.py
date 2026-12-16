@@ -20,6 +20,34 @@ from survey import Survey, example
 
 
 class Checks(unittest.TestCase):
+    def test_overhang(self):
+        from checks import check_overhang
+
+        a, b, c = [[0, 0, 0], [5, 0, 0], [0, 5, 0]]
+        peak = [0.9, 0.9, 2]
+        ground = np.array([[a, b, peak], [b, c, peak], [c, a, peak]])
+        upper = np.array([[c, b, a]]) + [0, 0, 4]
+        self.assertAlmostEqual(check_overhang(ground, upper, 2), 2)
+        with self.assertRaisesRegex(ValueError, "2.0000 m"):
+            check_overhang(ground, upper, 2.01)
+        with self.assertRaisesRegex(ValueError, "Missing ground"):
+            check_overhang(ground[[0, 1, 1]], upper, 0)
+        # The lowest gap can occur on the inner part of an edge where a ridge
+        # enters the overhang from outside its footprint.
+        ridge = np.array(
+            [[[-3, 1, 2], [7, 1, 2], [2, -4, 0]], [[-3, 1, 2], [7, 1, 2], [2, 10, 0]]]
+        )
+        test = np.array([[[1, 0, 3], [3, 0, 3], [2, 2, 3]]])
+        self.assertAlmostEqual(check_overhang(ridge, test, 1), 1)
+        for base, roof, limit in [
+            (ground, [], 1),
+            (ground * 0, upper, 1),
+            (ground, upper, -1),
+            (ground, upper * np.nan, 1),
+        ]:
+            with self.assertRaises(ValueError):
+                check_overhang(base, roof, limit)
+
     def test_edge_links(self):
         from checks import check_edge_links
 
