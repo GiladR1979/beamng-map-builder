@@ -70,6 +70,14 @@ Use `covered_samples(sections, step=0.14, across=0.25)` in `scripts/checks.py` t
 
 Match any suspect sample to the exported triangle that crosses it. Add local vertices where long triangles span a steep bank. Shape only the covered area, preserve pavement and ties above and below and repeat the checks against the new export. Distinguish an intentional end wall from an obstructed lane by verifying the terminal geometry and every possible connecting way. Check the last approach cross section and leave no open edges. Record margins and unresolved areas. Sampling cannot guarantee clearance everywhere.
 
+### Continuous roof coverage
+
+A missing section of roof can fit between two sample rows. Trace the entire expected covered area from the survey, independently of the roof mesh. Include the enclosed stretch between the two upper turnarounds even when the terrain has a slot at the tracks. Exclude the open approaches. Split the survey at genuine daylight openings.
+
+Call `checks.check_cover(ground, underside, footprint, minimum)`. Use upward floor and downward roof XYZ triangles with shape (N, 3, 3) in the same local frame in metres. Exclude vertical walls and unrelated levels. Supply a valid Shapely Polygon or MultiPolygon in XY and the required clearance in metres. For each layer the check clips the faces to the footprint and tests their union for holes. It rejects uncovered areas larger than 1e-9 square metres, so duplicated faces cannot compensate for a gap. It returns the lowest vertical clearance at the vertices of every clipped overlap, including new corners at crossing edges. It raises ValueError for missing coverage, incorrect winding or insufficient clearance.
+
+Check upper-level pavement support independently. Test the road beside walls and the space below trim, lights and signs. In the game inspect both ends at wheel height, especially where a solid roof interrupts a longer cutting.
+
 ## Joining two lanes underground
 
 Test both sources of collision at a merge. A top-down ray can follow the higher surface all the way across a lower strip. In the common area, call `checks.check_join(first, second, samples, max_spread, tolerance=0.10)` with each lane's upward road triangles in level coordinates and a dense grid of expected XYZ points inside their shared footprint. Set both limits in metres. The function requires support from each lane, checks the difference between the highest and lowest hit at each position, checks both heights against the design, and returns the largest spread. Include diagonals and both transitions. Exclude genuinely separated decks. A single shared replacement surface needs the support and grade tests on that surface instead.

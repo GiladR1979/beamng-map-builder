@@ -106,3 +106,9 @@ Pass paired lists of directed XY or XYZ lines in local metres to `checks.check_f
 Build the expected panel list from the approved placements before exporting. Keep one row for each visible side. Match the two triangles of each face after applying all transforms to level coordinates. Pass the corners in winding order and keep the two triangles together. The list order may change.
 
 Call `checks.check_panels(faces, expected, tolerance=0.002)`. The first argument has shape (N, 2, 3, 3) for N triangle pairs in metres. Each expected row gives centre X, Y and Z, outward unit normal X and Y, width and height for one upright rectangle. Separate the front and back of a post by more than twice the tolerance. The default allows 2 mm of centre error and 2 mm per local corner coordinate. The function returns the number of matched faces. It rejects missing, ambiguous, duplicated, reversed, degenerate or incorrectly split panels. Also check text, reading direction, roof occlusion and visibility from both approaches in the game.
+
+## Rail crossings above road cuts
+
+Intersect all tracks with all lowered routes, including tracks recorded at ground level. Record each crossing and its upper and lower geometry. Review where ballast, sleepers and rails continue over an opening. A pair of tracks may share a support. A single track can cross several distinct roads.
+
+Use one interval for removing the terrain paint and placing the raised track. Inspect the rail tops, gradient and both joins. Check the lower face against the entire surveyed crossing using [continuous roof coverage](terrain.md#continuous-roof-coverage). Test both lower lanes in the game. Inspect the view along the tracks as well as up from below. Identify decorative decks separately from collision surfaces and working rail vehicles.

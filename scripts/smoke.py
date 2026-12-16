@@ -88,6 +88,52 @@ class Checks(unittest.TestCase):
             with self.assertRaises(ValueError):
                 check_fixed_routes([a, b], short)
 
+    def test_cover_seams(self):
+        from checks import check_cover
+
+        def strip(a, b):
+            xy = np.array([[a, 0, 0], [b, 0, 0], [b, 1, 0], [a, 1, 0]], float)
+            return xy[[[0, 1, 2], [0, 2, 3]]]
+
+        area = s.box(0, 0, 3, 1)
+        floor = strip(0, 3)
+        gap = np.vstack([strip(0, 1.031), strip(1.038, 3), strip(2, 3)])
+        roof = floor[:, ::-1] + [0, 0, 5]
+        partial = gap[:, ::-1] + [0, 0, 5]
+        samples = [[x, 0.5, 0] for x in np.arange(0, 3, 0.1)]
+        self.assertAlmostEqual(check_span(floor, partial, samples, 4.8), 5)
+        with self.assertRaisesRegex(ValueError, "Missing underside"):
+            check_cover(floor, partial, area, 4.8)
+        with self.assertRaisesRegex(ValueError, "Missing ground"):
+            check_cover(gap, roof, area, 4.8)
+        split = area.difference(s.box(1, -1, 1.1, 2))
+        self.assertAlmostEqual(check_cover(gap, partial, split, 4.8), 5)
+        for bad in [
+            None,
+            s.Point(0, 1),
+            s.Polygon(),
+            s.Polygon([(0, 0), (1, 1), (0, 1), (1, 0)]),
+        ]:
+            with self.assertRaises(ValueError):
+                check_cover(floor, roof, bad, 4.8)
+        for a, b in [(floor, roof[:, ::-1]), (floor[:, ::-1], roof)]:
+            with self.assertRaisesRegex(ValueError, "Reversed"):
+                check_cover(a, b, area, 4.8)
+
+    def test_cover_slopes(self):
+        from checks import check_cover
+
+        floor = np.array([[[0, 0, 0], [6, 0, 0], [0, 6, 0]]], float)
+        cap = floor[:, ::-1] + [0, 0, 6]
+        cap[:, 1, 2] = 0
+        area = s.box(0, 0, 2, 1)
+        self.assertAlmostEqual(check_cover(floor, cap, area, 4), 4)
+        with self.assertRaisesRegex(ValueError, "clearance"):
+            check_cover(floor, cap, area, 4.01)
+        # A narrow lower beam inside the footprint sets the actual limit.
+        beam = np.array([[[0.8, 0, 3], [0.8, 1, 3], [0.81, 0, 3]]])
+        self.assertAlmostEqual(check_cover(floor, np.vstack([cap, beam]), area, 2), 3)
+
     def test_overhang(self):
         from checks import check_overhang
 

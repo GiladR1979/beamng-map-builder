@@ -215,12 +215,29 @@ def check_edge_links(
     return len(refs)
 
 
+def check_cover(ground, underside, footprint, minimum):
+    """Check support, overhead coverage and clearance on a surveyed XY polygon."""
+    if (
+        not isinstance(footprint, (s.Polygon, s.MultiPolygon))
+        or footprint.is_empty
+        or not np.isfinite(s.get_coordinates(footprint)).all()
+        or not footprint.is_valid
+        or footprint.area <= 1e-9
+    ):
+        raise ValueError("Supply the required covered area as a valid polygon")
+    return _check_clearance(ground, underside, minimum, footprint)
+
+
 def check_overhang(ground, underside, minimum):
     """Measure vertical separation everywhere two exported triangle planes meet."""
+    return _check_clearance(ground, underside, minimum, None)
+
+
+def _check_clearance(ground, underside, minimum, footprint):
     if not np.isscalar(minimum) or not np.isfinite(minimum) or minimum < 0:
         raise ValueError("Use a nonnegative clearance in metres")
 
-    def surfaces(tris):
+    def surfaces(tris, sign, label):
         a = np.asarray(tris, dtype=float)
         if (
             a.ndim != 3
@@ -236,21 +253,31 @@ def check_overhang(ground, underside, minimum):
         def at(i, p):
             return a[i, 0, 2] + ((a[i, 0, :2] - p) * n[i, :2]).sum(axis=1) / n[i, 2]
 
-        return s.polygons(a[:, :, :2]), at
+        polygons = s.polygons(a[:, :, :2])
+        if footprint is not None:
+            if (sign * n[:, 2] < 0).any():
+                raise ValueError(f"Reversed {label} triangle")
+            polygons = s.intersection(polygons, footprint)
+            missing = footprint.difference(s.union_all(polygons))
+            if missing.area > 1e-9:
+                point = missing.representative_point()
+                raise ValueError(f"Missing {label} near ({point.x:.4f}, {point.y:.4f})")
+        return polygons, at
 
-    floor, below = surfaces(ground)
-    soffit, above = surfaces(underside)
+    floor, below = surfaces(ground, 1, "ground")
+    soffit, above = surfaces(underside, -1, "underside")
     i, j = s.STRtree(floor).query(soffit, predicate="intersects")
-    order = np.argsort(i, kind="stable")
-    i, j = i[order], j[order]
-    seen = np.bincount(i, minlength=len(soffit))
-    if not seen.all():
-        raise ValueError(f"Missing ground under triangle {np.argmin(seen)}")
-    # An area sum can mask a hole when two ground layers overlap.
-    for ix, group in enumerate(np.split(j, seen.cumsum()[:-1])):
-        uncovered = soffit[ix].difference(s.union_all(floor[group]))
-        if uncovered.area > 1e-9:
-            raise ValueError(f"Missing ground under triangle {ix}")
+    if footprint is None:
+        order = np.argsort(i, kind="stable")
+        i, j = i[order], j[order]
+        seen = np.bincount(i, minlength=len(soffit))
+        if not seen.all():
+            raise ValueError(f"Missing ground under triangle {np.argmin(seen)}")
+        # An area sum can mask a hole when two ground layers overlap.
+        for ix, group in enumerate(np.split(j, seen.cumsum()[:-1])):
+            uncovered = soffit[ix].difference(s.union_all(floor[group]))
+            if uncovered.area > 1e-9:
+                raise ValueError(f"Missing ground under triangle {ix}")
     # The height difference is linear on each overlap. Its minimum is at
     # a vertex, including new vertices created by crossing triangle edges.
     xy, index = s.get_coordinates(
