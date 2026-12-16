@@ -389,6 +389,38 @@ class Checks(unittest.TestCase):
             with self.assertRaises(ValueError):
                 check_join(road, other, points, limit)
 
+    def test_stair_landing(self):
+        from build import stair_treads
+
+        line = s.LineString([(0, 0), (2, 0)])
+        road = s.box(-4, -4, 0.25, 4)
+        steps = list(stair_treads(line, 2.5, 4, road))
+        self.assertEqual([r[0] for r in steps], [1, 2, 3])
+        for _, center, axis, shape in steps:
+            self.assertFalse(road.intersects(shape))
+            self.assertAlmostEqual(shape.area, 2.5 * 0.512)
+            self.assertTrue(shape.contains(s.Point(center)))
+            self.assertAlmostEqual(np.linalg.norm(axis), 1)
+        # The full width of the stair reaches a wall off the mapped axis.
+        wall = s.box(1.95, 1, 2.05, 2)
+        self.assertFalse(line.intersects(wall))
+        self.assertTrue(steps[-1][-1].intersects(wall))
+        self.assertEqual(len(list(stair_treads(line, 2.5, 4, road.union(wall)))), 2)
+
+    def test_wall_uv(self):
+        from checks import check_uv
+
+        wall = np.array([[[0, 0, 0], [1, 0, 0], [1, 0, 0.25]]], dtype=float)
+        with self.assertRaisesRegex(ValueError, "collapsed at triangle 0"):
+            check_uv(wall, wall[:, :, :2])
+        self.assertEqual(check_uv(wall, wall[:, :, [0, 2]]), 1)
+        tilted = wall.copy()
+        tilted[0, 1:, 1] = 1
+        self.assertEqual(check_uv(tilted, tilted[:, :, [1, 2]]), 1)
+        for uv in [wall[:, :, :1], np.full((1, 3, 2), np.nan)]:
+            with self.assertRaises(ValueError):
+                check_uv(wall, uv)
+
     def test_layers(self):
         deck = np.array([[[0.0, 0.0, 1.0], [6.0, 0.0, 1.6], [0.0, 6.0, 1.0]]])
         soffit = deck[:, ::-1] + [0, 0, 5]

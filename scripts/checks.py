@@ -29,6 +29,30 @@ def intersections(tri, xy, upward=True):
     return p, z
 
 
+def check_uv(faces, uv):
+    """Reject any textured triangle whose UVs lose area at export precision."""
+    tri = np.asarray(faces, dtype=float)
+    tex = np.asarray(uv, dtype=float)
+    if (
+        tri.ndim != 3
+        or tri.shape[1:] != (3, 3)
+        or not len(tri)
+        or tex.shape != (len(tri), 3, 2)
+        or not np.isfinite(tri).all()
+        or not np.isfinite(tex).all()
+    ):
+        raise ValueError("Supply finite XYZ triangles and a UV pair per corner")
+    a, b, c = tri.round(4).transpose(1, 0, 2)
+    visible = np.linalg.norm(np.cross(b - a, c - a), axis=1) > 1e-7
+    x, y, z = tex.round(5).transpose(1, 0, 2)
+    e, f = y - x, z - x
+    area = abs(e[:, 0] * f[:, 1] - e[:, 1] * f[:, 0])
+    bad = np.flatnonzero(visible & (area < 1e-12))
+    if len(bad):
+        raise ValueError(f"UV collapsed at triangle {bad[0]}")
+    return int(visible.sum())
+
+
 def check_bc7(data, size, usage):
     """Validate one 2D DX10 BC7 DDS with its complete mip chain. Return level count."""
     if len(data) < 148 or data[:4] != b"DDS " or data[84:88] != b"DX10":

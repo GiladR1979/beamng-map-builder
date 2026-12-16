@@ -6,6 +6,7 @@ from pathlib import Path
 
 import numpy as np
 import shapely as s
+from checks import check_uv
 
 art = None
 files = []
@@ -127,7 +128,10 @@ def export(name, index, batch, solid):
     lens = np.linalg.norm(normals, axis=1)
     norms = normals / np.maximum(1e-10, lens[:, None])
     valid = lens > 1e-7
-    assert np.isfinite(a).all() and np.isfinite(uv).all()
+    try:
+        check_uv(a, uv)
+    except ValueError as exc:
+        raise ValueError(f"{name} batch {index}: {exc}") from exc
     mid = ((a.min(axis=(0, 1)) + a.max(axis=(0, 1))) / 2).round(1)
     if name == "road":
         # Adjacent collision chunks must use exactly the same floating point frame.

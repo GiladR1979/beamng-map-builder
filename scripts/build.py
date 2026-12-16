@@ -167,6 +167,20 @@ def roadwork(site, roads, pavement):
     return start, axis, nav, probes
 
 
+def stair_treads(line, width, count, pavement):
+    """Return each surviving step with the same footprint as its exported slab."""
+    run = line.length / count
+    for j in range(count):
+        center, axis = point(line, (j + 0.5) * run)
+        a = axis * ((run + 0.012) / 2)
+        b = left(axis) * (width / 2)
+        shape = s.Polygon(
+            [center - a - b, center + a - b, center + a + b, center - a + b]
+        )
+        if not pavement.intersects(shape):
+            yield j, center, axis, shape
+
+
 def scenery(site, pavement):
     ground = Mesh("ground")
     bank = site.area.buffer(25).difference(pavement.buffer(-0.18))
@@ -206,16 +220,17 @@ def scenery(site, pavement):
                     1200,
                 )
             )
-            for j in range(count):
-                c, u = point(line, (j + 0.5) * line.length / count)
-                if (
-                    pavement.distance(s.Point(c))
-                    < np.hypot(width, line.length / count) / 2
-                ):
-                    continue
+            shown = 0
+            for j, c, u, footprint in stair_treads(line, width, count, pavement):
+                paths.append(footprint)
+                shown += 1
                 z = z0 + rise * (j + 1) / count
                 features.slab(
                     "paving", c, z - 0.24, line.length / count + 0.012, width, 0.24, u
+                )
+            if shown < count:
+                site.flags.append(
+                    f"Road overlap removed {count - shown} of {count} steps. Check the landings."
                 )
     circulation = pavement.union(s.union_all(paths)).buffer(0.25)
     blocks = []
