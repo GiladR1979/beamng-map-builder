@@ -57,6 +57,10 @@ def example(side="right"):
     return {"type": "FeatureCollection", "features": rows}
 
 
+def storage_tank(p):
+    return "storage_tank" in (p.get("man_made"), p.get("building"))
+
+
 def kind(p):
     if p.get("kind"):
         return (
@@ -85,7 +89,7 @@ def kind(p):
         return "tree"
     if p.get("leisure") == "playground":
         return "play"
-    if p.get("building") not in (None, "no"):
+    if storage_tank(p) or p.get("building") not in (None, "no"):
         return "building"
     h = p.get("highway")
     if h == "crossing":

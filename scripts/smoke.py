@@ -20,6 +20,52 @@ from survey import Survey, example
 
 
 class Checks(unittest.TestCase):
+    def test_drape(self):
+        from checks import check_drape
+
+        ground = np.array([[[0, 0, 1], [6, 0, 1.6], [0, 6, 1]]])
+        paving = ground + [0, 0, 0.04]
+        low, high = check_drape(ground, paving, 0.02, 0.04)
+        self.assertAlmostEqual(low, 0.04)
+        self.assertAlmostEqual(high, 0.04)
+        ridge = np.array([[[1, 1, 1.3], [4, 1, 1.6], [1, 4, 1.3]]])
+        with self.assertRaisesRegex(ValueError, "sample 3: offset"):
+            check_drape(np.vstack([ground, ridge]), paving, 0, 0.05)
+        with self.assertRaisesRegex(ValueError, "missing ground"):
+            check_drape(ground[:, ::-1], paving, 0, 0.1)
+        paving[0, 1, 2] += 0.08
+        with self.assertRaisesRegex(ValueError, "sample 1: offset"):
+            check_drape(ground, paving, 0, 0.1)
+        for faces, lo, hi in [
+            (ground[:, ::-1], 0, 1),
+            ([], 0, 1),
+            (ground, 2, 1),
+            (ground, 0, np.inf),
+            (ground * np.nan, 0, 1),
+        ]:
+            with self.assertRaises(ValueError):
+                check_drape(ground, faces, lo, hi)
+
+    def test_storage_tanks(self):
+        def mesh(tag):
+            dest, result = self.build(tag)
+            self.assertEqual(result["features"]["building"], 2)
+            with ZipFile(dest / "trial.zip") as z:
+                return b"".join(
+                    z.read(k) for k in z.namelist() if k.endswith(".dae")
+                ), result
+
+        self.assertIn(b"pane-sym", mesh("apartments")[0])
+        a, b = [
+            f for f in self.data["features"] if f["properties"]["kind"] == "building"
+        ]
+        a["properties"] = {"man_made": "storage_tank"}
+        b["properties"] = {"building": "storage_tank", "height": 8}
+        models, result = mesh("tanks")
+        self.assertIn(b"wall-sym", models)
+        self.assertNotIn(b"pane-sym", models)
+        self.assertEqual(sum("tank height" in i for i in result["issues"]), 1)
+
     def test_cooked_color_and_data(self):
         from checks import check_bc7
 

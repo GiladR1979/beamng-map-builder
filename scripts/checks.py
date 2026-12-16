@@ -29,6 +29,38 @@ def intersections(tri, xy, upward=True):
     return p, z
 
 
+def check_drape(ground, faces, minimum, maximum):
+    """Check corners and centres of upward paving against one ground layer."""
+    tri = np.asarray(faces, dtype=float)
+    if (
+        tri.ndim != 3
+        or tri.shape[1:] != (3, 3)
+        or not len(tri)
+        or not np.isfinite(tri).all()
+        or not np.isfinite([minimum, maximum]).all()
+        or not 0 <= minimum <= maximum
+    ):
+        raise ValueError("Use finite XYZ paving and ordered nonnegative limits")
+    a, b, c = tri.transpose(1, 0, 2)
+    if np.any(np.cross(b - a, c - a)[:, 2] <= 1e-8):
+        raise ValueError("Paving must face upward")
+    probes = np.concatenate([tri, tri.mean(axis=1, keepdims=True)], axis=1).reshape(
+        -1, 3
+    )
+    idx, hits = intersections(ground, probes[:, :2])
+    top = np.full(len(probes), -np.inf)
+    np.maximum.at(top, idx, hits)
+    dz = probes[:, 2] - top
+    bad = np.flatnonzero(
+        ~np.isfinite(dz) | (dz < minimum - 1e-8) | (dz > maximum + 1e-8)
+    )
+    if len(bad):
+        i = bad[0]
+        issue = f"offset {dz[i]:.4f} m" if np.isfinite(dz[i]) else "missing ground"
+        raise ValueError(f"Paving triangle {i // 4}, sample {i % 4}: {issue}")
+    return float(dz.min()), float(dz.max())
+
+
 def check_uv(faces, uv):
     """Reject any textured triangle whose UVs lose area at export precision."""
     tri = np.asarray(faces, dtype=float)

@@ -12,7 +12,7 @@ import scene
 import shapely as s
 import signals
 from mesh import Mesh, triangulate
-from survey import Survey, left, number, point
+from survey import Survey, left, number, point, storage_tank
 
 
 def roadwork(site, roads, pavement):
@@ -235,6 +235,11 @@ def scenery(site, pavement):
     circulation = pavement.union(s.union_all(paths)).buffer(0.25)
     blocks = []
     for poly, p in site.of("building"):
+        tank = storage_tank(p)
+        if tank and "height" not in p:
+            site.flags.append(
+                "Storage tank height estimated. Verify the roof elevation."
+            )
         if poly.intersection(pavement).area > 0.01:
             site.flags.append(
                 "Building overlaps pavement. Review the road width or footprint."
@@ -256,6 +261,8 @@ def scenery(site, pavement):
             for ring in [body.exterior, *body.interiors]:
                 for a, b in pairwise(s.get_coordinates(ring)):
                     features.face("wall", a, b, heights.min() - 0.5, roof)
+                    if tank:
+                        continue
                     span = np.linalg.norm(b - a)
                     if span < 2.6:
                         continue

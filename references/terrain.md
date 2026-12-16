@@ -77,3 +77,9 @@ Test both sources of collision at a merge. A top-down ray can follow the higher 
 When two ribbons fight for the same lane, triangulate their combined footprint once. Keep the original outer edges and approach heights. Blend heights across the shared pavement and check crossfall, the clearance under the roof and both connections to exposed pavement. Test the full width of the final mesh in the engine. At a dead end, keep the stop wall past the final driveable station, inspect the end from the driver's seat and check the lane above it.
 
 Inspect building walls separately. A vertical ray can travel alongside a wall that crosses a lane. Intersect each wall segment with the buffered road footprint. Split at the boundary and lift only the section over the road, preserving the façade above. Verify the whole roof and the remaining walls against the highest road point under them. An implausibly low roof warrants a fresh survey.
+
+## Paving on slopes
+
+A flat triangle can be below a bank at its centre while its corners are above the ground. Another can float well above a hollow. Use `checks.check_drape(ground, faces, minimum, maximum)` on the final upward terrain and sidewalk XYZ triangles from a single level. Both limits are nonnegative vertical distances in metres. This optional check measures the three corners and centroid against the highest supporting face, rejects missing ground and returns the smallest and largest measured offsets. A failure identifies the zero-based paving triangle and sample. The centre is sample 3.
+
+Split failing triangles along changes in ground slope. Refit their shared vertices together and repeat the checks after rounding the exported mesh. Keep steps, landings, supported decks and intentional overhangs separate. Four samples can miss a narrow ridge or seam. Intersect the two triangulations for a continuous bound where necessary. Inspect at wheel height as well as from above.
