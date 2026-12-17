@@ -18,6 +18,8 @@ Keep the reusable skill independent of the location. Work in a private folder ou
 
 For a split beside a bridge, test [every branch](references/terrain.md#forks-beside-a-bridge-or-ramp) against independent endpoints. Check [shelves and paired stops](references/terrain.md#shelves-and-paired-stops) when a lower road shares the same alignment.
 
+On divided streets, verify [both kerbs and the space between them](references/terrain.md#divided-streets-and-parked-cars). Recheck the exported driving lane and all lamp bases after placing parking rows, including empty spaces.
+
 For street-facing details, check [balcony undersides and canopies](references/verification.md#balcony-undersides-and-canopies) against the exported ground and entrances before packing.
 
 Follow [the build instructions](README.md). Run [the builder](scripts/build.py) from the skill root. Prefer full rebuilds in fresh output directories. Choose a unique neutral level key and the correct traffic side. Keep the original inputs and previous working ZIP until the revision is checked.

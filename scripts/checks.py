@@ -684,6 +684,55 @@ def check_fork(
     return results
 
 
+def check_street_margins(lanes, feet, bays, *, margin=0.2):
+    """Test lane sweeps, complete pole footprints and parking on one road level."""
+    if not np.isfinite(margin) or margin < 0:
+        raise ValueError("Use a finite nonnegative margin in metres")
+
+    def controls(features, kind):
+        a = np.asarray(features, dtype=object)
+        if (
+            a.ndim != 1
+            or not len(a)
+            or (s.get_type_id(a) != kind).any()
+            or not s.is_valid(a).all()
+            or s.is_empty(a).any()
+            or s.has_z(a).any()
+            or not np.isfinite(s.get_coordinates(a)).all()
+        ):
+            raise ValueError("Supply nonempty valid XY features for one elevation")
+        return a
+
+    pairs = list(lanes)
+    lines = controls([line for line, _ in pairs], 1)
+    radius = np.array([width for _, width in pairs], dtype=float) * 0.5
+    if (
+        radius.shape != lines.shape
+        or not np.isfinite(radius).all()
+        or radius.min() <= 0
+    ):
+        raise ValueError("Use a positive full travel width for each line")
+    feet, bays = controls(feet, 3), controls(bays, 3)
+    parking = s.STRtree(bays)
+    nearest = parking.nearest(feet)
+    gap = s.distance(feet, bays[nearest])
+    i = int(gap.argmin())
+    if gap[i] <= margin:
+        raise ValueError(f"Foot {i} too close to bay {nearest[i]}")
+    edges = np.concatenate([feet, bays])
+    nearest = s.STRtree(edges).nearest(lines)
+    side = s.distance(lines, edges[nearest]) - radius
+    i = int(side.argmin())
+    if side[i] <= margin:
+        label = (
+            f"foot {nearest[i]}"
+            if nearest[i] < len(feet)
+            else f"bay {nearest[i] - len(feet)}"
+        )
+        raise ValueError(f"Lane {i} too close to {label}")
+    return float(min(gap.min(), side.min()))
+
+
 def check_parking(faces, envelopes, tyres, keep_clear, *, margin=0.2, tolerance=0.05):
     """Return maximum absolute tyre height error after static access checks."""
     bodies = np.asarray(envelopes, dtype=object)

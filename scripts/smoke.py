@@ -803,6 +803,41 @@ class Checks(unittest.TestCase):
             with self.assertRaises(ValueError):
                 check_fork(faces, (0, 0), targets, branches, 0.1, 0.2)
 
+    def test_street_margins(self):
+        from checks import check_street_margins
+
+        lane = s.LineString([(0, 0), (4, 0), (4, 5)])
+        bays = [s.box(1, -4, 3, -2), s.box(6, 1, 8, 5)]
+        feet = [s.box(8.46, 2, 8.62, 2.2)]
+        self.assertAlmostEqual(check_street_margins([(lane, 3)], feet, bays), 0.46)
+        # The bend radius reaches this stall even though the lane nodes miss it.
+        with self.assertRaisesRegex(ValueError, "Lane"):
+            check_street_margins([(lane, 3)], feet, [s.box(1.8, -2.5, 2.1, -1.4)])
+        with self.assertRaisesRegex(ValueError, "Foot"):
+            check_street_margins([(lane, 3)], [s.box(8.09, 2.1, 8.32, 2.7)], bays)
+        with self.assertRaisesRegex(ValueError, "Lane"):
+            check_street_margins([(lane, 3)], [s.box(3, 3, 3.1, 3.1)], bays)
+
+    def test_street_controls(self):
+        from checks import check_street_margins
+
+        good = s.LineString([(0, 0), (5, 0)])
+        foot = [s.box(0, 4, 0.3, 4.5)]
+        bays = [s.box(0, -4, 3, -2)]
+        for segment in [
+            (good, -1),
+            (good, np.nan),
+            (s.Point(0, 0), 3),
+            (s.LineString([(0, 0, 1), (0, 1, 1)]), 3),
+        ]:
+            with self.assertRaises(ValueError):
+                check_street_margins([segment], foot, bays)
+        for outlines in ([], [s.Polygon()], [s.Point(1, 4)], [None]):
+            with self.assertRaises(ValueError):
+                check_street_margins([(good, 3)], outlines, bays)
+        with self.assertRaises(ValueError):
+            check_street_margins([(good, 3)], foot, bays, margin=np.inf)
+
     def test_full_width_slopes(self):
         lane = s.LineString(((0, 0), (10, 0)))
         faces = self.strip()
