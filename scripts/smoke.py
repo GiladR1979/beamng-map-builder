@@ -850,8 +850,27 @@ class Checks(unittest.TestCase):
             with self.assertRaises(ValueError):
                 check_approach(faces, lane, 0.05, 0.13, width=w, spacing=sp)
 
+    def test_inside_wheel_grade(self):
+        # Equal heights along the radii, shorter path on the inside.
+        a = np.linspace(-0.2, 1.8, 201)
+        arcs = np.array([np.c_[r * np.cos(a), r * np.sin(a), 0.64 * a] for r in (2, 6)])
+        faces = np.vstack(
+            [
+                np.stack((arcs[0, :-1], arcs[1, :-1], arcs[1, 1:]), axis=1),
+                np.stack((arcs[0, :-1], arcs[1, 1:], arcs[0, 1:]), axis=1),
+            ]
+        )
+        lane = s.LineString(arcs[:, 20:175, :2].mean(axis=0))
+        compact = check_approach(faces, lane, 0.08, 0.24)
+        strip = check_approach(faces, lane, 0.08, 0.24, width=1.6)
+        self.assertAlmostEqual(compact["max_grade"], strip["max_grade"])
+        with self.assertRaisesRegex(ValueError, "Check grade"):
+            check_approach(faces, lane, 0.08, 0.20)
+
     def test_folded_strip(self):
         lane = s.LineString(((0, 0), (5, 0), (5, 4)))
+        with self.assertRaisesRegex(ValueError, "Folded approach grid"):
+            check_approach(self.strip(-5, 10, -5, 8), lane, 0.10, 0.20)
         with self.assertRaisesRegex(ValueError, "Folded approach grid"):
             check_approach(self.strip(-5, 10, -5, 8), lane, 0.10, 0.20, width=5)
 

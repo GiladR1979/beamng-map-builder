@@ -601,17 +601,14 @@ def check_approach(
         raise ValueError(f"Missing support at {d[missing[0]]:.2f} m")
     if width is None:
         bank = abs(z[:, 0] - z[:, 2]) / track
-        distance = np.diff(d)[:, None]
     else:
         bank = (abs(np.diff(z, axis=1)) / np.diff(offsets)).max(axis=1)
-        # On the inside of a bend, station spacing can be much smaller.
-        delta = np.diff(xy, axis=0)
-        distance = np.linalg.norm(delta, axis=2)
-        for vec in (u[:-1], u[1:]):
-            if np.any((delta * vec[:, None]).sum(axis=2) <= 1.0e-10):
-                raise ValueError(
-                    "Folded approach grid. Split the bend into narrower lanes"
-                )
+    # The inside wheel travels a shorter distance even in a three-line test.
+    delta = np.diff(xy, axis=0)
+    distance = np.linalg.norm(delta, axis=2)
+    for vec in (u[:-1], u[1:]):
+        if np.any((delta * vec[:, None]).sum(axis=2) <= 1.0e-10):
+            raise ValueError("Folded approach grid. Split the bend into narrower lanes")
     grade = abs(np.diff(z, axis=0)) / distance
     if bank.max() > bank_limit + 1e-9:
         raise ValueError(f"Check bank at {d[bank.argmax()]:.2f} m ({bank.max():.1%})")

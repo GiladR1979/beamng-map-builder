@@ -21,7 +21,7 @@ lane = s.LineString([(0, 0), (3, 0), (5, 1)])
 result = check_approach(faces, lane, bank_limit=.08, grade_limit=.20, track=1.6)
 ```
 
-The default interval is at most 0.10 m. This helps detect a short rise along one wheel path between coarse stations. For each station the function takes the highest upward hit at the center and both wheels. Missing support fails. Bank is the absolute difference in wheel heights divided by track width. Grade is the largest vertical change on any of the three strips divided by centerline distance. Both are ratios. Choose limits for the site and vehicle. Use a smaller interval for a narrow feature and repeat at the outside edges. Include engine tests in both directions.
+The default interval is at most 0.10 m. This helps detect a short rise along one wheel path between coarse stations. For each station the function takes the highest upward hit at the center and both wheels. Missing support fails. Bank is the absolute difference in wheel heights divided by track width. Grade is the largest ratio of vertical change to horizontal distance between consecutive samples on the same track. Both are ratios. Choose limits for the site and vehicle. Use a smaller interval for a narrow feature and repeat at the outside edges. Include engine tests in both directions.
 
 ## Check a covered section
 
@@ -119,6 +119,12 @@ Draw a control point at the split and one beyond the blend on **each** continuat
 Pass the exported, upward-facing triangles on one road level to `check_fork(faces, origin, targets, arms, bank_limit, grade_limit)`. The origin is a pair of XY coordinates in metres. Supply two dictionaries with the same branch names. In targets, give the XY end control for each name. In arms, give a pair containing an outward XY LineString and the full width to test in metres. Use separate lanes around tight bends if a swept sampling grid folds over itself. The function checks the complete strip on every branch at 10 cm intervals and no more than 15 cm across. Adjust step and spacing to the mesh. The default endpoint tolerance is 4 cm. A branch must reach its own endpoint. The function cannot discover branches missing from the reference survey.
 
 Measure the seam against both surfaces before combining them, including the last section of the ramp. A higher overlapping face can mask a second road layer. Fit a common edge elevation where two arms meet and taper the slope into each branch separately. Recheck parked vehicles, the underside, the lower road and all unrelated ends of each edited link.
+
+## Sloping merges
+
+Sweep the ramp, each through lane and their shared edge. The inside tyre covers less horizontal distance in a bend. Use the station and track with the steepest grade to locate the responsible triangle. A grade along the centre can miss a short dip farther out. Trace long triangle edges through crossing markings and include the outer vertices when fitting the road. Check the exported positions again on both sides of every tile seam.
+
+Continue the deck slope instead of following the ground underneath it. Ease the surfaces together before the first shared wheel track. Record inferred heights separately. Confirm that incoming and outgoing navigation links meet at one point in three dimensions without doubling back along the ramp. Repeat a moving test in every permitted direction. Keep the earlier release in place if the engine records errors, including errors it reports as repaired.
 
 ## Shelves and paired stops
 
