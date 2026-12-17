@@ -107,6 +107,16 @@ Build the expected panel list from the approved placements before exporting. Kee
 
 Call `checks.check_panels(faces, expected, tolerance=0.002)`. The first argument has shape (N, 2, 3, 3) for N triangle pairs in metres. Each expected row gives centre X, Y and Z, outward unit normal X and Y, width and height for one upright rectangle. Separate the front and back of a post by more than twice the tolerance. The default allows 2 mm of centre error and 2 mm per local corner coordinate. The function returns the number of matched faces. It rejects missing, ambiguous, duplicated, reversed, degenerate or incorrectly split panels. Also check text, reading direction, roof occlusion and visibility from both approaches in the game.
 
+## Scenery streaming
+
+For large free roam maps, keep the road surface, collision meshes, navigation, signals and distant silhouettes resident. Start with an explicit list of noncolliding detail families. Export world bounds from the transformed vertices of each chunk. A pivot can be far from the closest edge. Verify that every placement is accounted for exactly once and all collision placements are unchanged.
+
+In the level's own mainLevel.lua, track the player and detached camera independently. Prefetch in the velocity direction with a capped distance. Keep the unload radius wider than the furthest prefetch distance. Replace stale queues on jumps. Bound work per frame, retire distant objects, prioritize close pieces, and clean up on unload. Test repeated returns and vehicle changes.
+
+On engine builds using GPU culling, inspect the registry messages when adding shapes. Repeated static registry builds can cause severe stalls and memory growth. Test setting dynamic to true on temporary TSStatic objects before registration. Keep their collisionType and decalType set to None and canSave set to false. Confirm the effect in the target engine, including visibility and shadows.
+
+Test with a clean profile and again with cached meshes. When bundling compiled shapes, use only the game's matching output for content-addressed original sources and retain their editable fallback. Verify that the first drive avoids source imports for streamed details. Inspect near and far views after the queue settles. Measure continuous motion separately from jumps, record frame time percentiles and peak stalls, and compare actual scene counts with the active set after a return trip. Check system memory headroom before comparing runs. Object deletion alone does not prove cache eviction.
+
 ## Rail crossings above road cuts
 
 Intersect all tracks with all lowered routes, including tracks recorded at ground level. Record each crossing and its upper and lower geometry. Review where ballast, sleepers and rails continue over an opening. A pair of tracks may share a support. A single track can cross several distinct roads.

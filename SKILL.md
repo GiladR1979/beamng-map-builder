@@ -16,6 +16,8 @@ Keep the reusable skill independent of the location. Work in a private folder ou
 
 ## Generate and inspect
 
+For large levels, use the [scenery streaming checks](references/verification.md#scenery-streaming) before changing how visual detail loads. Keep driving surfaces and collision data available throughout the level.
+
 For a split beside a bridge, test [every branch](references/terrain.md#forks-beside-a-bridge-or-ramp) against independent endpoints. Check [shelves and paired stops](references/terrain.md#shelves-and-paired-stops) when a lower road shares the same alignment.
 
 For [sloping merges](references/terrain.md#sloping-merges), verify the inside wheel grade, crossing edges and shared navigation endpoint on every lane.
