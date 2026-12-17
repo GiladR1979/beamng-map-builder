@@ -113,6 +113,16 @@ For large free roam maps, keep the road surface, collision meshes, navigation, s
 
 In the level's own mainLevel.lua, track the player and detached camera independently. Prefetch in the velocity direction with a capped distance. Keep the unload radius wider than the furthest prefetch distance. Replace stale queues on jumps. Bound work per frame, retire distant objects, prioritize close pieces, and clean up on unload. Test repeated returns and vehicle changes.
 
+One tested configuration for a custom level script uses these settings. The procedural builder does not enable streaming automatically.
+
+- Request meshes within 520 m of the vehicle, camera or a point projected 5 s ahead along the vehicle velocity, capped at 280 m. Remove a mesh only when both vehicle and camera are farther than 850 m from its bounds. The 800 m maximum forward reach leaves 50 m before removal.
+- Replan immediately when the car or camera moves over 40 m from the previous plan. Otherwise check after at least 0.15 s for more than 4 m of movement or a shift of more than 20 m in the projected point.
+- Process removals first, then load nearest first. Yield after 6 operations, 2 ms of measured work or one addition farther than 250 m from both car and camera, whichever comes first. Measure the slowest operation separately because the time check happens after each operation.
+
+For a capacity estimate, measure total land area, resident geometry and peak local detail separately. Compare progressively larger or denser builds at the same settings and traffic count. Track peak system commit, available memory, graphics memory, frame times and simulation speed. A stationary car with a moving camera tests scenery loading. Verify the actual drive separately before quoting a playable size.
+
+Check compiled copies of both resident and streamed shapes. Compare the first street view from a clean profile with a full restart using the same archive and profile. A matching object count can hide missing surface detail. Verify visible paint, trim and capture completion before accepting timings. Document any first-visit differences and whether restarting resolves them.
+
 On engine builds using GPU culling, inspect the registry messages when adding shapes. Repeated static registry builds can cause severe stalls and memory growth. Test setting dynamic to true on temporary TSStatic objects before registration. Keep their collisionType and decalType set to None and canSave set to false. Confirm the effect in the target engine, including visibility and shadows.
 
 Test with a clean profile and again with cached meshes. When bundling compiled shapes, use only the game's matching output for content-addressed original sources and retain their editable fallback. Verify that the first drive avoids source imports for streamed details. Inspect near and far views after the queue settles. Measure continuous motion separately from jumps, record frame time percentiles and peak stalls, and compare actual scene counts with the active set after a return trip. Check system memory headroom before comparing runs. Object deletion alone does not prove cache eviction.
