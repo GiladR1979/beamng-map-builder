@@ -109,7 +109,7 @@ Call `checks.check_panels(faces, expected, tolerance=0.002)`. The first argument
 
 ## Scenery streaming
 
-For large free roam maps, keep the road surface, collision meshes, navigation, signals and distant silhouettes resident. Start with an explicit list of noncolliding detail families. Export world bounds from the transformed vertices of each chunk. A pivot can be far from the closest edge. Verify that every placement is accounted for exactly once and all collision placements are unchanged.
+Keep the ground, road and walking surfaces, bridge decks, tunnel support, navigation and signals resident. Start with an explicit list of noncolliding detail families. Where needed, split off-road solids into a separate list. Preserve any structural piece carrying a vehicle. Export world bounds from transformed vertices, including overhangs. A pivot can be far from the closest edge. Verify that every source placement appears exactly once with the original transform, collision and decal settings.
 
 In the level's own mainLevel.lua, track the player and detached camera independently. Prefetch in the velocity direction with a capped distance. Keep the unload radius wider than the furthest prefetch distance. Replace stale queues on jumps. Bound work per frame, retire distant objects, prioritize close pieces, and clean up on unload. Test repeated returns and vehicle changes.
 
@@ -123,7 +123,24 @@ For a capacity estimate, measure total land area, resident geometry and peak loc
 
 Check compiled copies of both resident and streamed shapes. Compare the first street view from a clean profile with a full restart using the same archive and profile. A matching object count can hide missing surface detail. Verify visible paint, trim and capture completion before accepting timings. Document any first-visit differences and whether restarting resolves them.
 
-On engine builds using GPU culling, inspect the registry messages when adding shapes. Repeated static registry builds can cause severe stalls and memory growth. Test setting dynamic to true on temporary TSStatic objects before registration. Keep their collisionType and decalType set to None and canSave set to false. Confirm the effect in the target engine, including visibility and shadows.
+On engine builds using GPU culling, inspect the registry messages when adding shapes. Repeated static registry builds can cause severe stalls and memory growth. Test setting dynamic to true on temporary TSStatic objects before registration and canSave to false. Set collisionType and decalType to None only for decoration. Preserve Visible Mesh Final for original collision shells using that mode. Confirm visibility, shadows and physical contact in the target engine.
+
+### Vehicle-aware collision loading
+
+The following two configurations were tested with custom level scripts in BeamNG.drive 0.41. Distances are in metres. Choose them according to speed, road density, sight distance and the cost of a physical refresh. The values are examples.
+
+| Scale | Detail in / out | Lookahead | Player radius | Recenter after | Other vehicle radius | Retain beyond radius | Forest cell |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| City | 520 / 850 | 5 s up to 280 | 1350 | 710 | 740 | 320 | 320 |
+| Neighborhood | 245 / 410 | 4 s up to 140 | 515 | 245 | 290 | 110 | 140 |
+
+Check active vehicles every quarter second and handle large player jumps immediately. Group nearby traffic into overlapping regions. For a new plan, add an anchor if the vehicle has less than 60% of a secondary radius left inside existing coverage. Replan at 20% remaining. Retire distant pieces, then add the closest ones first. A detached camera may request art without displacing traffic coverage. Separate camera-only work from physical refreshes.
+
+When using native forest data, retain a real seed for each species. Preserve the position, orientation and scale of every other instance in spatial files. Process up to 96 plants per operation and keep track of partially completed files across reversals. In these examples the physical queue yields after 12 operations or 2 ms. Budget visual work separately. A single operation or engine rebuild can take longer.
+
+Batch changed solids for the whole vehicle group. Skip identical sets and call `be:reloadCollision(false,true)` once after vehicle jobs settle. In 0.41 this still rebuilds a global collision tree. Measure wall time between frames including the worst pause. Engine update deltas can hide a pause lasting over a second. Verify roof or wall rays from two distant locations before travel, after moving and after returning. Then cross the recenter distance in a moving vehicle with active traffic. Record progress, damage, collision refresh count and the number that actually moved. Recheck bridges and every spawn. Include deferred solids in offline clearance tests.
+
+For quick iterations, cache only exact content-addressed assets. Prepare an immutable archive without the level script, copy it and append the updated script once. Invalidate the archive when any geometry, input, placement, index, material, engine format or setting changes. Check unique paths, CRCs and the final hash. Use short telemetry runs between full checks. Keep test extensions, logs and private survey data outside the playable archive.
 
 Test with a clean profile and again with cached meshes. When bundling compiled shapes, use only the game's matching output for content-addressed original sources and retain their editable fallback. Verify that the first drive avoids source imports for streamed details. Inspect near and far views after the queue settles. Measure continuous motion separately from jumps, record frame time percentiles and peak stalls, and compare actual scene counts with the active set after a return trip. Check system memory headroom before comparing runs. Object deletion alone does not prove cache eviction.
 
